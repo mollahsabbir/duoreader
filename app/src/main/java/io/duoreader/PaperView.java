@@ -11,7 +11,7 @@ import android.view.*;
 import android.widget.TextView;
 import java.util.*;
 
-/** Read-only upper page; the lower page also accepts stylus swipes and selection. */
+/** Both EPUB pages support passage selection; navigation gestures stay on the lower page. */
 public final class PaperView extends TextView {
   final ReaderApp app;
   final PassageSelection passageSelection = new PassageSelection(this);
@@ -58,33 +58,31 @@ public final class PaperView extends TextView {
     app = (ReaderApp) c.getApplicationContext();
     lower = bottom;
     scale = getResources().getDisplayMetrics().density;
-    setFocusable(bottom);
-    setFocusableInTouchMode(bottom);
+    setFocusable(true);
+    setFocusableInTouchMode(true);
     setDefaultFocusHighlightEnabled(false);
     setContentDescription(
         bottom
             ? "Second page. Swipe to turn; hold a passage to annotate."
-            : "First page. Reading display.");
-    setTextIsSelectable(bottom);
+            : "First page. Hold a passage to annotate.");
+    setTextIsSelectable(true);
     setIncludeFontPadding(false);
     setGravity(Gravity.TOP | Gravity.START);
     setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY);
     setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL);
     setScrollContainer(false);
-    if (bottom) {
-      setOnClickListener(
-          v -> {
-            if (!selectionActive && !app.turns.active && app.controls != null) {
-              if (touchX > getWidth() - dp(44) && touchY < dp(43)) {
-                app.bookmarkSmallPage();
-                return;
-              }
-              int annotation = annotationAt(touchX, touchY);
-              if (annotation >= 0) app.controls.annotation(annotation);
-              else app.controls.toggleControls();
+    setOnClickListener(
+        v -> {
+          if (!selectionActive && !app.turns.active && app.controls != null) {
+            if (lower && touchX > getWidth() - dp(44) && touchY < dp(43)) {
+              app.bookmarkSmallPage();
+              return;
             }
-          });
-    }
+            int annotation = annotationAt(touchX, touchY);
+            if (annotation >= 0) app.controls.annotation(annotation);
+            else if (lower) app.controls.toggleControls();
+          }
+        });
   }
 
   float dp(float n) {
@@ -109,26 +107,27 @@ public final class PaperView extends TextView {
 
   public void appearance() {
     metrics();
-    if (lower) {
-      ReaderApp.Page page = app.bottomPage;
-      if (page != boundPage) {
-        endSelection();
-        boundPage = page;
-        setText(page == null ? "" : page.text, BufferType.SPANNABLE);
-      }
-      setTypeface(app.typeface());
-      setTextSize(TypedValue.COMPLEX_UNIT_PX, app.textPaint(true).getTextSize());
-      setTextColor(app.ink());
-      setHighlightColor(0x668ba6cf);
-      setLineSpacing(0, app.spacing);
-      setGravity(Gravity.TOP | (app.alignment == 2 ? Gravity.END : Gravity.START));
-      setTextAlignment(app.alignment == 2 ? TEXT_ALIGNMENT_VIEW_END : TEXT_ALIGNMENT_VIEW_START);
-      setJustificationMode(
-          app.alignment == 1
-              ? Layout.JUSTIFICATION_MODE_INTER_WORD
-              : Layout.JUSTIFICATION_MODE_NONE);
+    ReaderApp.Page page = app.mode.equals("reading") ? currentPage() : null;
+    if (page != boundPage) {
+      endSelection();
+      clearPointer();
+      boundPage = page;
+      setText(page == null ? "" : page.text, BufferType.SPANNABLE);
     }
+    setTypeface(app.typeface());
+    setTextSize(TypedValue.COMPLEX_UNIT_PX, app.textPaint(lower).getTextSize());
+    setTextColor(app.ink());
+    setHighlightColor(0x668ba6cf);
+    setLineSpacing(0, app.spacing);
+    setGravity(Gravity.TOP | (app.alignment == 2 ? Gravity.END : Gravity.START));
+    setTextAlignment(app.alignment == 2 ? TEXT_ALIGNMENT_VIEW_END : TEXT_ALIGNMENT_VIEW_START);
+    setJustificationMode(
+        app.alignment == 1 ? Layout.JUSTIFICATION_MODE_INTER_WORD : Layout.JUSTIFICATION_MODE_NONE);
     invalidate();
+  }
+
+  ReaderApp.Page currentPage() {
+    return lower ? app.bottomPage : app.topPage;
   }
 
   void label(Canvas c, String text, float x, float y, float size, int color, Typeface face) {
@@ -150,7 +149,7 @@ public final class PaperView extends TextView {
   protected void onDraw(Canvas c) {
     if (oldPage == null || newPage == null) {
       drawPage(c);
-      if (lower && selectionActive) {
+      if (selectionActive) {
         super.onDraw(c);
         passageSelection.draw(c);
       }
@@ -165,7 +164,7 @@ public final class PaperView extends TextView {
       drawPreview(c);
       return;
     }
-    ReaderApp.Page page = lower ? app.bottomPage : app.topPage;
+    ReaderApp.Page page = currentPage();
     drawReadingPage(
         c,
         page,
@@ -269,9 +268,9 @@ public final class PaperView extends TextView {
   }
 
   public int annotationAt(float x, float y) {
-    if (noteHitPage == app.bottomPage)
+    ReaderApp.Page page = currentPage();
+    if (noteHitPage == page)
       for (NoteHit hit : noteHits) if (hit.rect.contains(x, y)) return hit.index;
-    ReaderApp.Page page = app.bottomPage;
     if (page == null
         || x < left
         || x > getWidth() - left
@@ -462,7 +461,14 @@ public final class PaperView extends TextView {
 
   @Override
   public boolean onTouchEvent(MotionEvent event) {
-    if (!lower) return true;
+    if (!app.mode.equals("reading")
+        || app.book == null
+        || app.busy
+        || app.controls != null && app.controls.dialog != null) {
+      clearPointer();
+      endSelection();
+      return true;
+    }
     int action = event.getActionMasked();
     if (selectionActive) {
       if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) clearPointer();
@@ -493,7 +499,10 @@ public final class PaperView extends TextView {
     int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
     if (action == MotionEvent.ACTION_MOVE) {
       if (Math.abs(dx) > slop || Math.abs(dy) > slop) removeCallbacks(longPress);
-      if (!gestureAttempted && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.15f) {
+      if (lower
+          && !gestureAttempted
+          && Math.abs(dx) > slop
+          && Math.abs(dx) > Math.abs(dy) * 1.15f) {
         gestureAttempted = true;
         removeCallbacks(longPress);
         dragDirection = dx < 0 ? 1 : -1;

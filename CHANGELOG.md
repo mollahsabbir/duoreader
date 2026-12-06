@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Enable EPUB passage selection on the larger screen, with highlights and notes
+  anchored to that page and selection controls kept within its rotated viewport.
+
 ## [0.7.0] — 2026-11-25
 
 ### Added
@@ -55,5 +62,6 @@
   matched page areas, page curls, search, bookmarks, highlights, notes,
   English dictionary and configurable button controls.
 
+[Unreleased]: https://github.com/mollahsabbir/duoreader/compare/v0.7.0...develop
 [0.7.0]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.0
 [0.6.1]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.6.1

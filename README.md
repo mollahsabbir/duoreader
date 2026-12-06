@@ -22,7 +22,7 @@ Uses both displays through standard Android APIs, with no launcher dependency.
 - Synchronized EPUB page curls with corner lift, tilt, correct reflected text,
   finger tracking and speed-sensitive release.
 - Contents, full-text search with highlighted matches, bookmarks, colored
-  highlights and an offline English dictionary.
+  highlights on either screen and an offline English dictionary.
 - Notes with visible passage badges, multiline editing, line numbers, soft wrap
   and vertical scrolling. Tap a note badge to read or edit it.
 
@@ -62,8 +62,9 @@ Uses both displays through standard Android APIs, with no launcher dependency.
    Subfolders become collections. Existing users may need to select the folder
    again to grant write access for editing and library management.
 3. Open a document. In an EPUB, tap the smaller page for controls; long-press
-   text to highlight, copy, annotate or define it. Tap its upper-right corner
-   to bookmark. **Library** in the top quick menu returns to browsing.
+   text on either screen to highlight, copy, annotate or define it. Tap the smaller
+   page's upper-right corner to bookmark. **Library** in the top quick menu returns
+   to browsing.
 
 Choose rotation and matched page areas in **Menu/Preferences**. Separate EPUB
 font sizes require **Advanced display settings → Allow different font sizes**.

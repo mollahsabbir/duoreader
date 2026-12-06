@@ -18,7 +18,7 @@ import java.util.*;
 import java.util.function.Consumer;
 import org.json.*;
 
-/** All interaction lives here, on the lower display, using focusable native controls. */
+/** Menus and navigation live on the lower display, using focusable native controls. */
 public final class ReaderUi {
   public final Activity activity;
   public final ReaderApp app;
@@ -669,6 +669,7 @@ public final class ReaderUi {
 
   public void showControls() {
     if (controlsOverlay == null || dialog != null || app.turns.active) return;
+    app.endSelections();
     controlsVisible = true;
     for (View v : new View[] {controlsOverlay, appearanceOverlay})
       if (v != null) {
@@ -724,7 +725,7 @@ public final class ReaderUi {
     feedback.dismiss();
     hideControls();
     app.turns.cancel();
-    if (paper != null) paper.endSelection();
+    app.endSelections();
     if (dialog != null) dialog.dismiss();
     Dialog d =
         new Dialog(activity) {
@@ -2068,10 +2069,7 @@ public final class ReaderUi {
       dialog.dismiss();
       return;
     }
-    if (paper != null && paper.selectionActive) {
-      paper.endSelection();
-      return;
-    }
+    if (app.endSelections()) return;
     if (controlsFocus) {
       hideControls();
       if (paper != null) paper.requestFocus();

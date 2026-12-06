@@ -24,11 +24,17 @@ final class PassageSelection {
   }
 
   void begin(float x, float y) {
-    if (paper.boundPage == null
+    if (!paper.app.mode.equals("reading")
+        || paper.app.busy
+        || paper.app.turns.active
+        || paper.app.controls == null
+        || paper.app.controls.dialog != null
+        || paper.boundPage == null
         || paper.getText().length() == 0
         || paper.getLayout() == null
         || y < paper.bodyY
         || y > paper.bodyY + paper.getLayout().getHeight()) return;
+    paper.app.endSelections();
     paper.requestFocus();
     String text = paper.getText().toString();
     int offset = Math.max(0, Math.min(text.length() - 1, paper.getOffsetForPosition(x, y)));
@@ -137,7 +143,8 @@ final class PassageSelection {
   private void showToolbar() {
     removeToolbar();
     ReaderUi ui = paper.app.controls;
-    if (ui == null || mode == null) return;
+    if (ui == null || mode == null || !(paper.getParent() instanceof FrameLayout)) return;
+    FrameLayout host = (FrameLayout) paper.getParent();
     SelectionMode active = mode;
     toolbar = ui.column();
     toolbar.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
@@ -159,21 +166,32 @@ final class PassageSelection {
     for (int i = 0; i < ids.length; i++) {
       final int id = ids[i];
       Button button = ui.button(labels[i], () -> active.getMenu().performIdentifierAction(id, 0));
+      button.setContentDescription(labels[i]);
       button.setText(ReaderIcons.title(ui.activity, icons[i], labels[i], paper.app.ink()));
       ui.addWeighted(actions, button);
     }
     toolbar.addView(actions);
-    int width = Math.min(ui.root.getWidth() - ui.dp(16), ui.dp(330)), height = ui.dp(108);
+    int width = Math.min(host.getWidth() - ui.dp(16), ui.dp(330)), height = ui.dp(108);
     int line = paper.getLayout().getLineForOffset(paper.getSelectionStart());
-    int above = paper.getPaddingTop() + paper.getLayout().getLineTop(line) - height - ui.dp(20);
-    int below = Math.round(handleY(paper.getSelectionEnd())) + ui.dp(25);
+    int above =
+        paper.getTop()
+            + paper.getPaddingTop()
+            + paper.getLayout().getLineTop(line)
+            - height
+            - ui.dp(20);
+    int below = paper.getTop() + Math.round(handleY(paper.getSelectionEnd())) + ui.dp(25);
     FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, height);
-    params.leftMargin = Math.max(ui.dp(8), (ui.root.getWidth() - width) / 2);
+    params.leftMargin =
+        Math.max(
+            ui.dp(8),
+            Math.min(
+                host.getWidth() - width - ui.dp(8),
+                paper.getLeft() + (paper.getWidth() - width) / 2));
     params.topMargin =
         Math.max(
             ui.dp(4),
-            Math.min(ui.root.getHeight() - height - ui.dp(4), above >= ui.dp(4) ? above : below));
-    ui.root.addView(toolbar, params);
+            Math.min(host.getHeight() - height - ui.dp(4), above >= ui.dp(4) ? above : below));
+    host.addView(toolbar, params);
   }
 
   private final class SelectionMode extends ActionMode {

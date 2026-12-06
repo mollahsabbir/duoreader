@@ -211,7 +211,7 @@ public final class MainActivity extends Activity {
 
   @Override
   public boolean dispatchTouchEvent(android.view.MotionEvent event) {
-    if (fallback == null && !app.mode.equals("editing")) return true;
+    if (fallback == null && !app.mode.equals("editing") && !app.mode.equals("reading")) return true;
     return super.dispatchTouchEvent(event);
   }
 

@@ -706,7 +706,21 @@ public final class ReaderApp extends Application {
     changed();
   }
 
+  public boolean endSelections() {
+    boolean active = false;
+    if (top != null && top.paper != null) {
+      active |= top.paper.selectionActive;
+      top.paper.endSelection();
+    }
+    if (controls != null && controls.paper != null) {
+      active |= controls.paper.selectionActive;
+      controls.paper.endSelection();
+    }
+    return active;
+  }
+
   public void library() {
+    endSelections();
     turns.cancel();
     comics.suspend();
     resumePending = false;
@@ -878,6 +892,7 @@ public final class ReaderApp extends Application {
   }
 
   public void appearance() {
+    endSelections();
     ReaderSettings.sanitize(this);
     typography.refresh();
     turns.cancel();
