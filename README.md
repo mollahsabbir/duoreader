@@ -41,8 +41,11 @@ Uses both displays through standard Android APIs, with no launcher dependency.
 
 **Library and controls**
 
-- Tap **Sort** for file name in either direction, recently opened, recently
+- Tap **Sort** or press **R1** for file name in either direction, recently opened, recently
   modified or file type. Collections stay first. The choice applies throughout the library.
+- The smaller display has a compact book list with **Resume**, **Sort**, **+**
+  and **Menu**. The larger display shows the current folder, count, sort order,
+  button guide and a preview of the selected item.
 - A chosen Android folder and its collections, book covers, excerpts and 81
   theme-colored collection icons. Select a collection and press **Y** to browse
   ten themes by swipe or **L1/R1**. A missing icon displays as Folder.

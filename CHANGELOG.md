@@ -13,6 +13,11 @@
 - Sort the library by file name, last opened, last modified or file type. The
   selected document and sort preference are retained when browsing collections.
 
+### Changed
+
+- The smaller display has a single library toolbar and compact book rows. The
+  larger display shows the folder path, item count, sort order and controller guide.
+
 ### Fixed
 
 - Enable EPUB passage selection on the larger screen, with highlights and notes

@@ -188,9 +188,23 @@ public final class ReaderApp extends Application {
   }
 
   public String folderLabel() {
-    if (folder == null) return "Library";
+    return folderLabel(folder);
+  }
+
+  String folderTrail() {
+    StringJoiner trail = new StringJoiner("  ›  ");
+    for (String parent : folders) trail.add(folderLabel(parent));
+    return trail.add(folderLabel()).toString();
+  }
+
+  String libraryStatus() {
+    return status.isEmpty() ? entries.size() + (entries.size() == 1 ? " item" : " items") : status;
+  }
+
+  private String folderLabel(String location) {
+    if (location == null) return "Library";
     try {
-      Uri u = Uri.parse(folder);
+      Uri u = Uri.parse(location);
       String path = u.getPath();
       if ("file".equals(u.getScheme())) return new File(path).getName();
       String doc =
@@ -372,9 +386,7 @@ public final class ReaderApp extends Application {
                     if (!result.isEmpty()) selectEntry(result.get(index));
                     status =
                         error.isEmpty()
-                            ? (result.size()
-                                + (result.size() == 1 ? " item" : " items")
-                                + " · library")
+                            ? (result.size() + (result.size() == 1 ? " item" : " items"))
                             : error;
                     changed();
                   });
@@ -747,6 +759,7 @@ public final class ReaderApp extends Application {
   public void library() {
     boolean refreshOrder = !mode.equals("library")
         && (librarySort == LibrarySort.OPENED || librarySort == LibrarySort.MODIFIED);
+    if (!mode.equals("library")) status = "";
     endSelections();
     turns.cancel();
     comics.suspend();

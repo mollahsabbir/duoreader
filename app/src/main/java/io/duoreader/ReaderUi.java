@@ -52,7 +52,7 @@ public final class ReaderUi {
   BookListAdapter adapter;
   TextView libraryStatus, pathLabel, readingStatus;
   Button resumeButton;
-  Button collectionButton;
+  private Button sortButton;
   private ArrayList<Library.Entry> renderedEntries;
   private boolean restoringList;
   private int iconSet;
@@ -249,13 +249,17 @@ public final class ReaderUi {
       } else {
         adapter.refreshVisibleRows(list);
       }
-      libraryStatus.setText(app.status);
+      libraryStatus.setText(app.libraryStatus());
+      boolean hasPreviewScreen = app.top != null && app.top.paper != null;
+      libraryStatus.setVisibility(!hasPreviewScreen || app.busy || app.entries.isEmpty()
+          ? View.VISIBLE : View.GONE);
       pathLabel.setText(app.folderLabel());
+      pathLabel.setContentDescription(app.folderTrail());
+      sortButton.setContentDescription("Sort books and collections. Current order, " + app.librarySort.label);
       resumeButton.setVisibility(
           app.current != null || !app.prefs.getString("lastUri", "").isEmpty()
               ? View.VISIBLE
               : View.GONE);
-      updateCollectionButton();
       if (changed) {
         final ArrayList<Library.Entry> items = app.entries;
         final int index = app.selectedIndex();
@@ -276,74 +280,26 @@ public final class ReaderUi {
 
   void buildLibrary() {
     LinearLayout body = column();
-    body.setPadding(dp(15), dp(builtCompact ? 8 : 14), dp(15), dp(builtCompact ? 6 : 8));
+    body.setPadding(dp(6), dp(3), dp(6), dp(3));
     root.addView(body, new FrameLayout.LayoutParams(-1, -1));
-    LinearLayout brand = row();
-    TextView title = text("Duo Reader", builtCompact ? 20 : 23, ink());
-    title.setTypeface(Typeface.create("serif", 0));
-    brand.addView(title, new LinearLayout.LayoutParams(0, dp(builtCompact ? 34 : 45), 1));
-    Button options = button("Preferences", this::preferences);
-    brand.addView(options, new LinearLayout.LayoutParams(dp(98), dp(builtCompact ? 32 : 40)));
-    Button close = button("Close", app::close);
-    styleAppClose(close);
-    LinearLayout.LayoutParams cp =
-        new LinearLayout.LayoutParams(dp(60), dp(builtCompact ? 32 : 40));
-    cp.setMargins(dp(6), 0, 0, 0);
-    brand.addView(close, cp);
-    body.addView(brand);
-    body.addView(hardwareStrip(app.libraryTheme()));
-    LinearLayout path = row();
-    Button parent = button("‹", () -> app.parent());
+    LinearLayout toolbar = row();
+    Button parent = button("‹", app::parent);
     parent.setContentDescription("Parent folder");
-    path.addView(parent, new LinearLayout.LayoutParams(dp(43), dp(builtCompact ? 32 : 40)));
-    pathLabel = text(app.folderLabel(), 14, ink());
+    toolbar.addView(parent, new LinearLayout.LayoutParams(dp(48), dp(48)));
+    pathLabel = text(app.folderLabel(), 15, ink());
     pathLabel.setSingleLine(true);
     pathLabel.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-    pathLabel.setPadding(dp(12), 0, dp(6), 0);
-    path.addView(pathLabel, new LinearLayout.LayoutParams(0, dp(builtCompact ? 32 : 40), 1));
     pathLabel.setGravity(Gravity.CENTER_VERTICAL);
-    Button refresh = button("↻", () -> app.loadFolder(app.folder));
-    refresh.setContentDescription("Refresh folder");
-    path.addView(refresh, new LinearLayout.LayoutParams(dp(43), dp(builtCompact ? 32 : 40)));
-    body.addView(path);
-    resumeButton =
-        button(
-            "Continue last book  ›",
-            () -> {
-              if (app.current != null) {
-                app.resume();
-                return;
-              }
-              String uri = app.prefs.getString("lastUri", "");
-              if (!uri.isEmpty()) {
-                Library.Entry e =
-                    new Library.Entry(uri, app.prefs.getString("lastName", "Book"), false);
-                e.modified = app.prefs.getLong("lastModified", 0);
-                e.size = app.prefs.getLong("lastSize", 0);
-                app.open(e);
-              }
-            });
-    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, dp(builtCompact ? 36 : 43));
-    rp.setMargins(0, dp(builtCompact ? 3 : 10), 0, dp(3));
-    body.addView(resumeButton, rp);
-    LinearLayout head = row();
-    TextView heading = text("BOOKS & COLLECTIONS", 10, muted());
-    heading.setLetterSpacing(.09f);
-    heading.setPadding(dp(3), dp(builtCompact ? 4 : 10), 0, dp(builtCompact ? 4 : 8));
-    head.addView(heading, new LinearLayout.LayoutParams(0, dp(builtCompact ? 38 : 44), 1));
-    head.addView(button("Sort", this::sortLibrary), new LinearLayout.LayoutParams(dp(55), dp(36)));
-    collectionButton = button("Icon", this::collectionIcon);
-    collectionButton.setContentDescription("Change collection icon");
-    head.addView(collectionButton, new LinearLayout.LayoutParams(dp(65), dp(36)));
-    Button manage = button("Manage", () -> app.libraryManager.manage(app.selected));
-    head.addView(manage, new LinearLayout.LayoutParams(dp(70), dp(36)));
-    Button add = button("+", app.libraryManager::createMenu);
-    add.setContentDescription("Create collection or document");
-    head.addView(add, new LinearLayout.LayoutParams(dp(38), dp(36)));
-    body.addView(head);
+    pathLabel.setPadding(dp(7), 0, dp(2), 0);
+    toolbar.addView(pathLabel, new LinearLayout.LayoutParams(0, dp(48), 1));
+    resumeButton = libraryAction(toolbar, "Resume", "Continue last book", this::continueReading);
+    sortButton = libraryAction(toolbar, "Sort", "Sort books and collections", this::sortLibrary);
+    libraryAction(toolbar, "+", "Create collection or document", app.libraryManager::createMenu);
+    libraryAction(toolbar, "Menu", "Library menu", this::readerMenu);
+    body.addView(toolbar);
     list = new ListView(activity);
     list.setDivider(new ColorDrawable(Color.TRANSPARENT));
-    list.setDividerHeight(dp(7));
+    list.setDividerHeight(dp(2));
     list.setSelector(controlBackground());
     list.setPadding(dp(2), dp(2), dp(2), dp(2));
     list.setClipToPadding(false);
@@ -360,7 +316,6 @@ public final class ReaderUi {
             14,
             muted());
     empty.setGravity(Gravity.CENTER);
-    FrameLayout emptyHolder = new FrameLayout(activity); // ListView uses its own empty view below.
     empty.setPadding(dp(20), dp(25), dp(20), dp(25));
     body.addView(empty, new LinearLayout.LayoutParams(-1, 0, 1));
     list.setEmptyView(empty);
@@ -395,39 +350,11 @@ public final class ReaderUi {
 
           public void onNothingSelected(AdapterView<?> p) {}
         });
-    libraryStatus = text(app.status, 11, muted());
-    libraryStatus.setPadding(dp(3), dp(builtCompact ? 3 : 9), dp(3), dp(builtCompact ? 3 : 5));
-    if (builtCompact) {
-      libraryStatus.setMaxLines(1);
-      libraryStatus.setEllipsize(TextUtils.TruncateAt.END);
-    }
+    libraryStatus = text(app.status, 12, muted());
+    libraryStatus.setPadding(dp(4), dp(2), dp(4), dp(2));
+    libraryStatus.setMaxLines(2);
+    libraryStatus.setEllipsize(TextUtils.TruncateAt.END);
     body.addView(libraryStatus);
-    TextView help = text("↑↓ Browse    → Open    ← Parent", 11, ink());
-    help.setGravity(Gravity.CENTER);
-    help.setPadding(0, dp(5), 0, dp(3));
-    body.addView(help);
-    if (builtCompact) help.setVisibility(View.GONE);
-    LinearLayout keys = row();
-    for (String key : new String[] {"A", "B", "X", "Y"}) {
-      LinearLayout hint = row();
-      hint.setGravity(Gravity.CENTER);
-      TextView badge = text(key, 10, 0xff17212b);
-      badge.setGravity(Gravity.CENTER);
-      badge.setBackground(shape(app.libraryTheme().keyColor(key), app.libraryTheme().deep, 1));
-      hint.addView(badge, new LinearLayout.LayoutParams(dp(20), dp(20)));
-      TextView label =
-          text(
-              " "
-                  + (key.equals("A")
-                      ? "Open"
-                      : key.equals("B") ? "Back" : key.equals("X") ? "Menu" : "Icon"),
-              11,
-              ink());
-      hint.addView(label);
-      keys.addView(hint, new LinearLayout.LayoutParams(0, dp(28), 1));
-    }
-    body.addView(keys);
-    if (builtCompact) keys.setVisibility(View.GONE);
     if (!app.entries.isEmpty()) {
       list.setSelection(app.selectedIndex());
       list.requestFocusFromTouch();
@@ -455,18 +382,34 @@ public final class ReaderUi {
     return strip;
   }
 
-  void updateCollectionButton() {
-    if (collectionButton != null) {
-      boolean enabled = app.selected != null && app.selected.folder;
-      collectionButton.setEnabled(enabled);
-      collectionButton.setAlpha(enabled ? 1 : .35f);
+  private Button libraryAction(LinearLayout toolbar, String label, String description, Runnable action) {
+    Button button = button(label, action);
+    button.setSingleLine(true);
+    button.setContentDescription(description);
+    button.setMinWidth(dp(48));
+    button.setPadding(dp(7), 0, dp(7), 0);
+    LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-2, dp(48));
+    size.setMargins(dp(3), 0, 0, 0);
+    toolbar.addView(button, size);
+    return button;
+  }
+
+  private void continueReading() {
+    if (app.current != null) {
+      app.resume();
+      return;
     }
+    String uri = app.prefs.getString("lastUri", "");
+    if (uri.isEmpty()) return;
+    Library.Entry last = new Library.Entry(uri, app.prefs.getString("lastName", "Book"), false);
+    last.modified = app.prefs.getLong("lastModified", 0);
+    last.size = app.prefs.getLong("lastSize", 0);
+    app.open(last);
   }
 
   void preview(Library.Entry entry) {
     boolean changed = app.selected == null || !app.selected.uri.equals(entry.uri);
     app.selectEntry(entry);
-    updateCollectionButton();
     if (changed && adapter != null) adapter.refreshVisibleRows(list);
     if (app.top != null && app.top.paper != null) app.top.paper.invalidate();
   }
@@ -1125,7 +1068,7 @@ public final class ReaderUi {
                 app.loadFolder(app.folder);
                 break;
               case 4:
-                if (resumeButton != null) resumeButton.performClick();
+                continueReading();
                 break;
               case 5:
                 guide();
@@ -2053,6 +1996,10 @@ public final class ReaderUi {
       }
       if (key == KeyEvent.KEYCODE_BUTTON_L1) {
         app.parent();
+        return true;
+      }
+      if (key == KeyEvent.KEYCODE_BUTTON_R1) {
+        if (event.getRepeatCount() == 0) sortLibrary();
         return true;
       }
       if (key == KeyEvent.KEYCODE_BUTTON_A) {

@@ -4,8 +4,6 @@ import android.graphics.*;
 import android.graphics.drawable.Drawable;
 import android.text.*;
 import android.view.View;
-import java.text.SimpleDateFormat;
-import java.util.*;
 
 /** A bounded, read-only composition. No scroll view or hidden overflow on the left panel. */
 public final class LibraryPreview {
@@ -68,19 +66,21 @@ public final class LibraryPreview {
 
   private void draw() {
     c.drawColor(t.shell);
-    icon("book", 22, 19, 23);
-    text("DUO READER", 53, 23, w - 155, 12, t.ink, 1, false);
-    text(
-        new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()),
-        w - 65,
-        23,
-        48,
-        12,
-        t.muted,
-        1,
-        false);
-    rect(18, 61, w - 36, h - 109, t.surface);
-    float x = 34, width = w - 68, y = 80;
+    icon("folder", 20, 12, 20);
+    text(app.folderTrail(), 48, 11, w - 68, 16, t.ink, 1, false);
+    text(app.libraryStatus() + "   ·   " + app.librarySort.label, 21, 38, w - 42, 12, t.muted, 1, false);
+    rect(14, 61, w - 28, h - 107, t.surface);
+    c.save();
+    c.clipRect(15, 63, w - 15, h - 47);
+    contents();
+    c.restore();
+    text("↑↓ Browse    → Open    ← Parent", 21, h - 39, w - 42, 12, t.ink, 1, false);
+    text("A Open    B Back    X Menu    Y Icon    R1 Sort", 21, h - 20, w - 42, 11, t.muted, 1, false);
+  }
+
+  private void contents() {
+    boolean wide = w > h;
+    float x = 31, width = w - 62, y = 77;
     Library.Entry entry = app.selected;
     if (entry == null) {
       icon("books", (w - 100) / 2, Math.min(h * .27f, 220), 100);
@@ -105,22 +105,25 @@ public final class LibraryPreview {
           t.muted,
           4,
           false);
-      footer();
       return;
     }
     if (entry.folder) {
-      icon(app.collectionIcon(entry.uri), (w - 92) / 2, y, 92);
-      y += 109;
+      if (wide) {
+        icon(app.collectionIcon(entry.uri), 34, y + 9, 74);
+        x = 132;
+        width = w - x - 31;
+      } else {
+        icon(app.collectionIcon(entry.uri), (w - 86) / 2, y, 86);
+        y += 96;
+      }
       y += text(entry.title, x, y, width, 25, t.ink, 2, true) + 14;
       Library.Preview p = app.selectedPreview;
       if (app.previewLoading || p == null) {
         text("Reading collection contents…", x, y, width, 14, t.muted, 2, false);
-        footer();
         return;
       }
       if (!p.error.isEmpty()) {
         text(p.error, x, y, width, 14, t.muted, 4, false);
-        footer();
         return;
       }
       y +=
@@ -170,24 +173,29 @@ public final class LibraryPreview {
             false);
     } else {
       Bitmap artwork = entry.heroCover != null ? entry.heroCover : entry.cover;
-      float maxH = Math.min(h * .265f, 215), maxW = width - 42, bw = maxH * .67f, bh = maxH;
+      float maxH = Math.min(h * (wide ? .43f : .245f), 215);
+      float maxW = wide ? w * .27f : width - 42, bw = maxH * .67f, bh = maxH;
       if (artwork != null) {
         float fit = Math.min(maxW / artwork.getWidth(), maxH / artwork.getHeight());
         bw = artwork.getWidth() * fit;
         bh = artwork.getHeight() * fit;
       }
-      float bx = (w - bw) / 2;
+      float bx = wide ? 24 + (maxW - bw) / 2 : (w - bw) / 2;
       rect(bx + 3, y + 5, bw, bh, t.deep);
       if (artwork != null) c.drawBitmap(artwork, null, new RectF(bx, y, bx + bw, y + bh), paint);
       else {
         rect(bx, y, bw, bh, t.soft);
-        icon("book", (w - 70) / 2, y + Math.max(8, (bh - 70) / 2), 70);
+        float size = Math.min(70, Math.min(bw, bh));
+        icon("book", bx + (bw - size) / 2, y + (bh - size) / 2, size);
       }
-      y += bh + 23;
+      if (wide) {
+        x = 40 + maxW;
+        width = w - x - 31;
+      } else y += bh + 16;
       y += text(entry.title, x, y, width, 23, t.ink, 2, true) + 10;
       y +=
           text(
-                  entry.author.isEmpty() ? "EPUB · Local library" : entry.author,
+                  entry.author.isEmpty() ? entry.name : entry.author + "  ·  " + entry.name,
                   x,
                   y,
                   width,
@@ -223,25 +231,6 @@ public final class LibraryPreview {
               : !p.error.isEmpty() ? p.error : p.text;
       int lines = Math.min(9, Math.max(1, (int) ((h - 82 - y) / 20)));
       text(excerpt, x, y, width, 14, t.muted, lines, false);
-    }
-    footer();
-  }
-
-  private void footer() {
-    text(
-        t.name.toUpperCase(Locale.ROOT) + "  ·  LOCAL LIBRARY",
-        24,
-        h - 29,
-        w - 142,
-        10,
-        t.muted,
-        1,
-        false);
-    float x = w - 106;
-    for (int color : new int[] {t.a, t.b, t.x, t.y, t.stick}) {
-      paint.setColor(color);
-      c.drawCircle(x, h - 22, 4, paint);
-      x += 16;
     }
   }
 }
