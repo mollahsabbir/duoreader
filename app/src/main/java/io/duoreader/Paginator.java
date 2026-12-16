@@ -61,12 +61,18 @@ public final class Paginator {
             + ":"
             + app.bottomWidth
             + ":"
-            + app.bottomHeight;
+            + app.bottomHeight
+            + ":"
+            + app.stackedReading;
     if (document != app.book || !typography.equals(style)) {
       document = app.book;
       typography = style;
       pages.evictAll();
       checkpoints.clear();
+      if (app.stackedReading) {
+        app.back.clear();
+        app.forward.clear();
+      }
       decorations = "";
     }
     String decoration =
@@ -90,6 +96,28 @@ public final class Paginator {
 
   public ReaderApp.Page page(ReaderApp.Location requested, int width, int height, boolean lower)
       throws IOException {
+    return page(requested, width, height, lower, MAX_WINDOW);
+  }
+
+  ReaderApp.Page screenPage(ReaderApp.Location start, boolean lower) throws IOException {
+    if (!app.stackedReading)
+      return page(start, lower ? app.bottomWidth : app.topWidth,
+          lower ? app.bottomHeight : app.topHeight, lower);
+
+    // A stacked page must keep its character range when it moves between different displays.
+    ReaderApp.Page upper = page(start, app.topWidth, app.topHeight, false);
+    ReaderApp.Page bottom = page(start, app.bottomWidth, app.bottomHeight, true);
+    while (upper.text.length() != bottom.text.length()) {
+      if (upper.text.length() > bottom.text.length())
+        upper = page(start, app.topWidth, app.topHeight, false, bottom.text.length());
+      else bottom = page(start, app.bottomWidth, app.bottomHeight, true, upper.text.length());
+    }
+    return lower ? bottom : upper;
+  }
+
+  private ReaderApp.Page page(
+      ReaderApp.Location requested, int width, int height, boolean lower, int limit)
+      throws IOException {
     if (app.book == null) return null;
     configure();
     width = Math.max(40, width);
@@ -102,7 +130,7 @@ public final class Paginator {
         && start < source.length()
         && Character.isLowSurrogate(source.charAt(start))
         && Character.isHighSurrogate(source.charAt(start - 1))) start--;
-    String key = chapter + ":" + start + ":" + width + ":" + height + ":" + lower;
+    String key = chapter + ":" + start + ":" + width + ":" + height + ":" + lower + ":" + limit;
     ReaderApp.Page cached = pages.get(key);
     if (cached != null) return cached;
     TextPaint paint = app.textPaint(lower);
@@ -117,13 +145,15 @@ public final class Paginator {
     SpannableStringBuilder text;
     StaticLayout layout;
     int count;
+    int availableEnd = Math.min(source.length(), start + limit);
     while (true) {
-      int end = Math.min(source.length(), start + window);
-      if (end < source.length()) {
-        int boundary = TextUtils.indexOf(source, '\n', end, Math.min(source.length(), end + 1024));
-        if (boundary >= 0 && boundary - start < MAX_WINDOW) end = boundary + 1;
-        if (end > start && Character.isHighSurrogate(source.charAt(end - 1))) end--;
+      int end = Math.min(availableEnd, start + window);
+      if (end < availableEnd) {
+        int boundary = TextUtils.indexOf(source, '\n', end, Math.min(availableEnd, end + 1024));
+        if (boundary >= 0) end = boundary + 1;
       }
+      if (end < source.length() && end > start && Character.isHighSurrogate(source.charAt(end - 1)))
+        end--;
       text = new SpannableStringBuilder(source, start, end);
       decorate(text, chapter, start);
       layout = layout(text, paint, width);
@@ -132,7 +162,7 @@ public final class Paginator {
           fitting >= layout.getLineCount()
               ? text.length()
               : layout.getLineStart(Math.max(1, fitting));
-      if (fitting >= layout.getLineCount() && end < source.length() && window < MAX_WINDOW) {
+      if (fitting >= layout.getLineCount() && start + window < availableEnd && end < availableEnd) {
         window = Math.min(MAX_WINDOW, window * 2);
         continue;
       }
@@ -250,10 +280,9 @@ public final class Paginator {
             || cursor.chapter == anchor.chapter && cursor.offset >= anchor.offset) break;
         previous = cursor;
         rememberSpread(cursor);
-        ReaderApp.Page first = page(cursor, app.topWidth, app.topHeight);
+        ReaderApp.Page first = screenPage(cursor, false);
         if (app.end(first.next)) break;
-        ReaderApp.Page second = page(first.next, app.bottomWidth, app.bottomHeight, true);
-        ReaderApp.Location next = second.next;
+        ReaderApp.Location next = app.stackedReading ? first.next : screenPage(first.next, true).next;
         if (next.equals(cursor)) break;
         cursor = next;
       }

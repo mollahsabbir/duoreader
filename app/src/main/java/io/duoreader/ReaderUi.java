@@ -838,6 +838,16 @@ public final class ReaderUi {
     if (dialogHost != null && dialog != null && dialog.isShowing()) dialogHost.updateGrip();
   }
 
+  void pageTurnOption(LinearLayout body) {
+    option(
+        body,
+        "Page turns  ·  " + (app.stackedReading ? "Stacked" : "Book spread"),
+        () -> menu(
+            "Page turns",
+            new String[] {"Book spread  ·  Two screens per turn", "Stacked  ·  One screen per turn"},
+            choice -> app.setStackedReading(choice == 1)));
+  }
+
   void rotationControls(LinearLayout body) {
     LinearLayout choices = row();
     for (int angle : new int[] {0, 90, 180, 270}) {
@@ -1123,6 +1133,7 @@ public final class ReaderUi {
     }
     LinearLayout readingMenu = column();
     rotationControls(readingMenu);
+    pageTurnOption(readingMenu);
     option(readingMenu, "Advanced display settings", this::advancedDisplay);
     String[] readingChoices = {
       "Bookmarks & notes  ·  " + app.marks.length(),
@@ -1676,6 +1687,7 @@ public final class ReaderUi {
         });
     option(body, "Library theme  ·  " + ReaderApp.THEMES[app.theme], this::libraryThemes);
     rotationControls(body);
+    pageTurnOption(body);
     option(body, "Advanced display settings", this::advancedDisplay);
     option(
         body,

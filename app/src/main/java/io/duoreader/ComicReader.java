@@ -185,8 +185,9 @@ public final class ComicReader {
         lh = lowerHeight;
     ComicArchive document = archive;
     TaskExecutors.cancel(decodeTask, decoder);
-    upper = cache.get(key(page, uw, uh));
-    lower = cache.get(key(page + 1, lw, lh));
+    Bitmap cachedUpper = cache.get(key(page, uw, uh)), cachedLower = cache.get(key(page + 1, lw, lh));
+    if (cachedUpper != null) upper = cachedUpper;
+    if (cachedLower != null) lower = cachedLower;
     upperError = lowerError = "";
     refresh();
     decodeTask =
@@ -276,9 +277,16 @@ public final class ComicReader {
 
   void turn(int direction) {
     if (archive == null) return;
-    if (direction > 0 && index + 2 >= archive.names.size()) return;
-    int next = Math.max(0, index + direction * 2);
+    int next = Math.max(0, index + direction * (app.stackedReading ? 1 : 2));
+    if (next < archive.names.size()) goTo(next);
+  }
+
+  private void goTo(int next) {
     if (next == index) return;
+    // Keep the overlapping scan visible while the decoder fits it to its new display.
+    Bitmap nextUpper = next == index + 1 ? lower : null;
+    lower = next == index - 1 ? upper : null;
+    upper = nextUpper;
     index = next;
     app.save();
     request();
@@ -295,9 +303,7 @@ public final class ComicReader {
           try {
             int page = Integer.parseInt(value.trim()) - 1;
             if (page < 0 || page >= archive.names.size()) throw new NumberFormatException();
-            index = page;
-            app.save();
-            request();
+            goTo(page);
           } catch (NumberFormatException error) {
             ui.message("Page number", "Enter a page from 1 to " + archive.names.size());
           }
@@ -308,6 +314,7 @@ public final class ComicReader {
     ReaderUi ui = app.controls;
     LinearLayout body = ui.column();
     ui.rotationControls(body);
+    ui.pageTurnOption(body);
     ui.option(
         body,
         "Page color",

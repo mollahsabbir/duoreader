@@ -48,7 +48,8 @@ $suites = @(
     @('NoteTests','NoteTests.json'), @('EditorTests','EditorTests.json'), @('EditorSelectionTests','EditorSelectionTests.json'),
     @('PassageSelectionTests','PassageSelectionTests.json'),
     @('StorageTests','StorageTests.json'), @('LibraryManagementTests','LibraryManagementTests.json'),
-    @('ComicTests','ComicTests.json'), @('ImportTests','ImportTests.json'), @('CurlTests','CurlTests.json')
+    @('ComicTests','ComicTests.json'), @('StackedReadingTests','StackedReadingTests.json'),
+    @('ImportTests','ImportTests.json'), @('CurlTests','CurlTests.json')
 )
 if ($Suite) {
     $known = @($suites | ForEach-Object { $_[0] })

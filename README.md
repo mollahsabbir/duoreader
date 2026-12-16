@@ -15,6 +15,8 @@ Uses both displays through standard Android APIs, with no launcher dependency.
 - EPUB 2/3: two consecutive pages, with per-book progress and resume after restarts.
 - CBZ/CBR: two-page comic spreads, natural filename order, page picker, covers,
   saved progress and downsampling for large scans.
+- Stacked reading for EPUBs and comics. Each turn moves the lower page to the
+  upper screen and brings one new page onto the lower screen.
 - EPUB fonts, text size, line spacing, margins, left/justified/right alignment,
   brightness and light/warm/night page colors.
 - Physical font-size matching across displays by default; optional independent
@@ -68,6 +70,9 @@ Uses both displays through standard Android APIs, with no launcher dependency.
 
 Choose rotation and matched page areas in **Menu/Preferences**. Separate EPUB
 font sizes require **Advanced display settings → Allow different font sizes**.
+Choose **Menu → Page turns → Stacked** to advance one screen at a time. Swipe up
+on the smaller screen to go forward or down to go back. The usual left/right
+swipes and page-turn buttons also work. **Book spread** advances two screens.
 
 Use **+** to create collections/TXT/Markdown files or **Import files** to copy up
 to 64 supported files from Android's picker. **Manage** moves or deletes the
@@ -82,7 +87,7 @@ switches between cursor movement and keyboard navigation; **A** selects a key.
 | EPUB control | Default action |
 | --- | --- |
 | D-pad up / down | Font size up / down |
-| D-pad left / right; L1 / R1 | Previous / next spread |
+| D-pad left / right; L1 / R1 | Turn backward / forward |
 | A / B | Show controls or confirm / back |
 | X / Start | Menu |
 | Y | Bookmark the smaller page |
@@ -90,7 +95,7 @@ switches between cursor movement and keyboard navigation; **A** selects a key.
 
 In the library, up/down selects; right/A opens; left/B goes to the parent.
 Change EPUB shortcuts in **Menu → Keybindings**. Comics use left/right or
-L1/R1 to turn spreads; tap the smaller screen for page controls.
+L1/R1 to turn pages; tap the smaller screen for page controls.
 
 ## Compatibility and limits
 

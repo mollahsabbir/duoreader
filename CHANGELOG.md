@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Stacked page turns for EPUBs and comics advance one screen at a time. Choose
+  the mode from either reader menu or Preferences.
+
 ### Fixed
 
 - Enable EPUB passage selection on the larger screen, with highlights and notes

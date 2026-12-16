@@ -66,6 +66,7 @@ public final class ReaderApp extends Application {
   public int theme = 2, paper = 1, font = 0, fontSize = 18, margin = 24;
   public float spacing = 1.4f, brightness = -1f;
   public boolean animate = true, awake = true, matchScreens = false;
+  public boolean stackedReading;
   public int rotation = 90;
   public boolean allowDifferentFontSizes;
   public int upperFontSize = 18, lowerFontSize = 18;
@@ -138,6 +139,7 @@ public final class ReaderApp extends Application {
     awake = prefs.getBoolean("awake", true);
     brightness = prefs.getFloat("brightness", -1f);
     matchScreens = prefs.getBoolean("matchScreens", false);
+    stackedReading = prefs.getBoolean("stackedReading", false);
     rotation = prefs.getInt("rotation", prefs.getBoolean("dpadBottom", true) ? 90 : 270);
     restoring = prefs.getBoolean("reading", false);
     resumePending = restoring;
@@ -609,10 +611,10 @@ public final class ReaderApp extends Application {
   public void paginate() {
     if (book == null) return;
     try {
-      topPage = page(position, topWidth, topHeight);
+      topPage = paginator.screenPage(position, false);
       position = topPage.start;
       paginator.rememberSpread(position);
-      bottomPage = end(topPage.next) ? null : page(topPage.next, bottomWidth, bottomHeight, true);
+      bottomPage = end(topPage.next) ? null : paginator.screenPage(topPage.next, true);
     } catch (Exception e) {
       status = "Page error: " + e.getMessage();
       Log.e("DuoReader", "Pagination", e);
@@ -621,6 +623,15 @@ public final class ReaderApp extends Application {
 
   public Location spreadEnd() {
     return bottomPage != null ? bottomPage.next : topPage != null ? topPage.next : position;
+  }
+
+  void setStackedReading(boolean stacked) {
+    if (stackedReading == stacked) return;
+    turns.cancel();
+    back.clear();
+    forward.clear();
+    stackedReading = stacked;
+    appearance();
   }
 
   public void dimensions(boolean lower, int width, int height) {
@@ -659,7 +670,8 @@ public final class ReaderApp extends Application {
 
   public Location turnTarget(int direction) {
     if (direction > 0) {
-      Location next = forward.isEmpty() ? spreadEnd() : forward.peekLast();
+      Location next = forward.peekLast();
+      if (next == null) next = stackedReading && topPage != null ? topPage.next : spreadEnd();
       return end(next) ? null : next;
     }
     if (position.chapter == 0 && position.offset == 0) return null;
@@ -912,6 +924,7 @@ public final class ReaderApp extends Application {
         .putBoolean("awake", awake)
         .putFloat("brightness", brightness)
         .putBoolean("matchScreens", matchScreens)
+        .putBoolean("stackedReading", stackedReading)
         .putInt("rotation", rotation)
         .remove("dpadBottom")
         .apply();

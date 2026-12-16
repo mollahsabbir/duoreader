@@ -74,7 +74,9 @@ final class ComicView extends View {
     }
     if (event.getActionMasked() == MotionEvent.ACTION_UP) {
       float delta = event.getX() - downX, dy = event.getY() - downY;
-      if (Math.abs(delta) > getWidth() * .12f && Math.abs(delta) > Math.abs(dy))
+      if (app.stackedReading && Math.abs(dy) > getHeight() * .12f && Math.abs(dy) > Math.abs(delta))
+        app.comics.turn(dy < 0 ? 1 : -1);
+      else if (Math.abs(delta) > getWidth() * .12f && Math.abs(delta) > Math.abs(dy))
         app.comics.turn(delta < 0 ? 1 : -1);
       else if (Math.abs(delta) < 20 && Math.abs(dy) < 20 && app.controls != null)
         app.comics.toggleControls();

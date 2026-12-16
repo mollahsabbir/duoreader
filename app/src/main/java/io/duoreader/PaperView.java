@@ -22,6 +22,7 @@ public final class PaperView extends TextView {
   Bitmap oldPage, newPage;
   private final PageTurnBuffers turnBuffers = new PageTurnBuffers(this);
   private final PageCurlRenderer curl = new PageCurlRenderer();
+  private final Rect slideBounds = new Rect();
   private ReaderApp.Page noteHitPage;
   float turn = 1f;
   int direction = 1;
@@ -41,7 +42,7 @@ public final class PaperView extends TextView {
   float touchX, touchY;
   long touchTime;
   VelocityTracker velocity;
-  boolean dragging, gestureAttempted, touchBlocked;
+  boolean dragging, gestureAttempted, touchBlocked, verticalDrag;
   MotionEvent pendingDown;
   final Runnable longPress = this::startNativeSelection;
   int dragDirection;
@@ -96,6 +97,7 @@ public final class PaperView extends TextView {
   }
 
   void metrics() {
+    if (getWidth() == 0 || getHeight() == 0) return;
     left = dp(app.margin);
     bodyY = dp(49);
     contentHeight = getHeight() - bodyY - dp(30);
@@ -155,7 +157,13 @@ public final class PaperView extends TextView {
       }
       return;
     }
-    curl.draw(c, oldPage, newPage, turn, direction, curlOriginY, curlTilt, app.pageColor());
+    if (app.stackedReading) {
+      int offset = -direction * Math.round(getHeight() * turn);
+      slideBounds.set(0, offset, getWidth(), offset + getHeight());
+      c.drawBitmap(oldPage, null, slideBounds, null);
+      slideBounds.offset(0, direction * getHeight());
+      c.drawBitmap(newPage, null, slideBounds, null);
+    } else curl.draw(c, oldPage, newPage, turn, direction, curlOriginY, curlTilt, app.pageColor());
   }
 
   private void drawPage(Canvas c) {
@@ -459,6 +467,10 @@ public final class PaperView extends TextView {
     cancelLongPress();
   }
 
+  int dragExtent() {
+    return Math.max(1, verticalDrag ? getHeight() : getWidth());
+  }
+
   @Override
   public boolean onTouchEvent(MotionEvent event) {
     if (!app.mode.equals("reading")
@@ -478,6 +490,7 @@ public final class PaperView extends TextView {
       clearPointer();
       touchBlocked = app.turns.active;
       dragging = false;
+      verticalDrag = false;
       gestureAttempted = false;
       touchX = event.getX();
       touchY = event.getY();
@@ -499,22 +512,22 @@ public final class PaperView extends TextView {
     int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
     if (action == MotionEvent.ACTION_MOVE) {
       if (Math.abs(dx) > slop || Math.abs(dy) > slop) removeCallbacks(longPress);
-      if (lower
-          && !gestureAttempted
-          && Math.abs(dx) > slop
-          && Math.abs(dx) > Math.abs(dy) * 1.15f) {
+      boolean horizontal = Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.15f;
+      boolean vertical = app.stackedReading && Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx);
+      if (lower && !gestureAttempted && (horizontal || vertical)) {
         gestureAttempted = true;
         removeCallbacks(longPress);
-        dragDirection = dx < 0 ? 1 : -1;
+        verticalDrag = vertical;
+        dragDirection = (vertical ? dy : dx) < 0 ? 1 : -1;
         dragging = app.turns.beginDrag(dragDirection);
       }
       if (dragging) {
-        float distance = Math.max(0, dragDirection > 0 ? -dx : dx);
+        float distance = Math.max(0, -dragDirection * (verticalDrag ? dy : dx));
         float angle =
             Math.max(
                 -.16f, Math.min(.16f, (float) Math.atan2(dy, Math.max(1, Math.abs(dx))) * .28f));
         app.turns.drag(
-            distance / Math.max(1, getWidth()), touchY / Math.max(1, getHeight()), angle);
+            distance / dragExtent(), touchY / Math.max(1, getHeight()), angle);
         return true;
       }
     }
@@ -523,13 +536,13 @@ public final class PaperView extends TextView {
         float speed = 0;
         if (velocity != null) {
           velocity.computeCurrentVelocity(1000);
-          speed = velocity.getXVelocity() * (dragDirection > 0 ? -1 : 1);
+          speed = -dragDirection * (verticalDrag ? velocity.getYVelocity() : velocity.getXVelocity());
         }
-        float distance = Math.max(0, dragDirection > 0 ? -dx : dx);
+        float distance = Math.max(0, -dragDirection * (verticalDrag ? dy : dx));
         boolean commit =
             action != MotionEvent.ACTION_CANCEL
                 && speed > -dp(800)
-                && (distance >= getWidth() * .26f || (speed > dp(800) && distance > slop * 2));
+                && (distance >= dragExtent() * .26f || (speed > dp(800) && distance > slop * 2));
         app.turns.release(commit, speed);
         dragging = false;
         clearPointer();
