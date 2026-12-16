@@ -67,7 +67,7 @@ Uses both displays through standard Android APIs, with no launcher dependency.
 
 1. Download **Duo-Reader.apk** from [Releases](https://github.com/mollahsabbir/duoreader/releases/latest)
    under **Assets**. Install over the previous version to retain app data.
-2. Open **Preferences → Choose Android folder** and select your document folder.
+2. Open **Menu → Choose default books folder** and select your document folder.
    Subfolders become collections. Existing users may need to select the folder
    again to grant write access for editing and library management.
 3. Open a document. In an EPUB, tap the smaller page for controls; long-press
@@ -82,7 +82,7 @@ on the smaller screen to go forward or down to go back. The usual left/right
 swipes and page-turn buttons also work. **Book spread** advances two screens.
 
 Use **+** to create collections/TXT/Markdown files or **Import files** to copy up
-to 64 supported files from Android's picker. **Manage** moves or deletes the
+to 64 supported files from Android's picker. **Menu → Manage selected item** moves or deletes the
 selected item. Some providers support moving individual files but not whole folders.
 
 In the editor, **Save** writes the original; unsaved edits remain local drafts.

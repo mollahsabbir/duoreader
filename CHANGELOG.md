@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.1] — 2026-12-15
+
 ### Added
 
 - Stacked page turns for EPUBs and comics advance one screen at a time. Choose
@@ -78,6 +80,7 @@
   matched page areas, page curls, search, bookmarks, highlights, notes,
   English dictionary and configurable button controls.
 
-[Unreleased]: https://github.com/mollahsabbir/duoreader/compare/v0.7.0...develop
+[Unreleased]: https://github.com/mollahsabbir/duoreader/compare/v0.7.1...develop
+[0.7.1]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.1
 [0.7.0]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.0
 [0.6.1]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.6.1
