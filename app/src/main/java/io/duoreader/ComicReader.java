@@ -28,6 +28,7 @@ public final class ComicReader {
       lowerWidth = 960,
       lowerHeight = 1280;
   private Bitmap upper, lower;
+  private boolean upperDetail, lowerDetail;
   private String upperError = "", lowerError = "";
   private ComicView upperView, lowerView;
   private MainActivity upperOwner;
@@ -133,6 +134,7 @@ public final class ComicReader {
     archive = null;
     entry = null;
     upper = lower = null;
+    upperDetail = lowerDetail = false;
     cache.evictAll();
     upperView = lowerView = null;
     upperOwner = null;
@@ -171,8 +173,16 @@ public final class ComicReader {
     request();
   }
 
-  private String key(int page, int width, int height) {
-    return page + ":" + width + ":" + height;
+  void requestDetail(boolean lower) {
+    if (lower ? lowerDetail : upperDetail) return;
+    if (page(lower) == null) return;
+    if (lower) lowerDetail = true;
+    else upperDetail = true;
+    request();
+  }
+
+  private String key(int page, int width, int height, boolean detail) {
+    return page + ":" + width + ":" + height + ":" + detail;
   }
 
   private void request() {
@@ -184,10 +194,13 @@ public final class ComicReader {
         lw = lowerWidth,
         lh = lowerHeight;
     ComicArchive document = archive;
+    boolean detailUpper = upperDetail, detailLower = lowerDetail;
     TaskExecutors.cancel(decodeTask, decoder);
-    Bitmap cachedUpper = cache.get(key(page, uw, uh)), cachedLower = cache.get(key(page + 1, lw, lh));
+    Bitmap cachedUpper = cache.get(key(page, uw, uh, detailUpper));
+    Bitmap cachedLower = cache.get(key(page + 1, lw, lh, detailLower));
     if (cachedUpper != null) upper = cachedUpper;
     if (cachedLower != null) lower = cachedLower;
+    Bitmap previewUpper = upper, previewLower = lower;
     upperError = lowerError = "";
     refresh();
     decodeTask =
@@ -197,12 +210,14 @@ public final class ComicReader {
                 if (Thread.currentThread().isInterrupted()) return;
                 int number = page + side, width = side == 0 ? uw : lw, height = side == 0 ? uh : lh;
                 if (number >= document.names.size()) continue;
-                String key = key(number, width, height);
+                boolean detail = side == 0 ? detailUpper : detailLower;
+                Bitmap preview = side == 0 ? previewUpper : previewLower;
+                String key = key(number, width, height, detail);
                 Bitmap cached = cache.get(key);
                 Bitmap decoded = cached;
                 String failure = "";
                 try {
-                  if (decoded == null) decoded = document.decode(number, width, height);
+                  if (decoded == null) decoded = document.decode(number, width, height, detail, preview);
                 } catch (IOException error) {
                   failure = error.getMessage();
                 }
@@ -214,10 +229,10 @@ public final class ComicReader {
                       if (token != generation || document != archive || app.closing) return;
                       if (result != null) cache.put(key, result);
                       if (lower) {
-                        this.lower = result;
+                        if (result != null) this.lower = result;
                         lowerError = error;
                       } else {
-                        upper = result;
+                        if (result != null) upper = result;
                         upperError = error;
                       }
                       refresh();
@@ -287,6 +302,9 @@ public final class ComicReader {
     Bitmap nextUpper = next == index + 1 ? lower : null;
     lower = next == index - 1 ? upper : null;
     upper = nextUpper;
+    upperDetail = lowerDetail = false;
+    if (upperView != null) upperView.resetViewport();
+    if (lowerView != null) lowerView.resetViewport();
     index = next;
     app.save();
     request();

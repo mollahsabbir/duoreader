@@ -16,12 +16,16 @@ final class TestComics {
   }
 
   static byte[] image(int color) {
-    Bitmap bitmap = Bitmap.createBitmap(320, 480, Bitmap.Config.ARGB_8888);
+    return image(color, 320, 480);
+  }
+
+  static byte[] image(int color, int width, int height) {
+    Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
     Canvas canvas = new Canvas(bitmap);
     canvas.drawColor(color);
     Paint paint = new Paint();
     paint.setColor(Color.WHITE);
-    canvas.drawCircle(160, 200, 80, paint);
+    canvas.drawCircle(width / 2f, height * 5 / 12f, width / 4f, paint);
     ByteArrayOutputStream output = new ByteArrayOutputStream();
     bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
     bitmap.recycle();

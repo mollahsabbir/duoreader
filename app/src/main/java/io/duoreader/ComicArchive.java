@@ -120,7 +120,12 @@ public final class ComicArchive implements Closeable {
         && normalized.toLowerCase(Locale.ROOT).matches(".*\\.(jpe?g|png|webp|gif|bmp)$");
   }
 
-  public synchronized Bitmap decode(int page, int width, int height) throws IOException {
+  public Bitmap decode(int page, int width, int height) throws IOException {
+    return decode(page, width, height, false, null);
+  }
+
+  synchronized Bitmap decode(int page, int width, int height, boolean detail, Bitmap preview)
+      throws IOException {
     if (page < 0 || page >= names.size()) throw new IOException("Page is outside this comic");
     File image = File.createTempFile("comic-page-", ".image", temporaryDirectory);
     try {
@@ -149,12 +154,16 @@ public final class ComicArchive implements Closeable {
       BitmapFactory.Options options = new BitmapFactory.Options();
       options.inPreferredConfig = Bitmap.Config.ARGB_8888;
       int sample = 1;
-      long budget = 2_000_000;
+      long budget = detail ? 4_000_000 : 2_000_000;
+      long oversample = detail ? 4 : 2;
       while ((long) ((bounds.outWidth + sample - 1) / sample)
                   * ((bounds.outHeight + sample - 1) / sample)
               > budget
-          || bounds.outWidth / sample > Math.max(64, width) * 2L
-          || bounds.outHeight / sample > Math.max(64, height) * 2L) sample *= 2;
+          || bounds.outWidth / sample > Math.max(64, width) * oversample
+          || bounds.outHeight / sample > Math.max(64, height) * oversample) sample *= 2;
+      if (preview != null
+          && preview.getWidth() == (bounds.outWidth + sample - 1) / sample
+          && preview.getHeight() == (bounds.outHeight + sample - 1) / sample) return preview;
       options.inSampleSize = sample;
       Bitmap bitmap = BitmapFactory.decodeFile(image.getPath(), options);
       if (bitmap == null) throw new IOException("This comic page cannot be decoded");

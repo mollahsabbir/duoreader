@@ -17,6 +17,7 @@ Uses both displays through standard Android APIs, with no launcher dependency.
   saved progress and downsampling for large scans.
 - Stacked reading for EPUBs and comics. Each turn moves the lower page to the
   upper screen and brings one new page onto the lower screen.
+- Independent pinch zoom and one-finger panning for comics on either display.
 - EPUB fonts, text size, line spacing, margins, left/justified/right alignment,
   brightness and light/warm/night page colors.
 - Physical font-size matching across displays by default; optional independent
@@ -96,6 +97,9 @@ switches between cursor movement and keyboard navigation; **A** selects a key.
 In the library, up/down selects; right/A opens; left/B goes to the parent.
 Change EPUB shortcuts in **Menu → Keybindings**. Comics use left/right or
 L1/R1 to turn pages; tap the smaller screen for page controls.
+Pinch a comic page to zoom up to 4×, then drag to pan. Pinch below its fitted
+size and release to ease the whole page back into view. At fitted size, swiping
+the smaller screen turns the page.
 
 ## Compatibility and limits
 

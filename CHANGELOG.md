@@ -6,6 +6,8 @@
 
 - Stacked page turns for EPUBs and comics advance one screen at a time. Choose
   the mode from either reader menu or Preferences.
+- Pinch to zoom and drag to pan comic pages on either display. Releasing a page
+  below its fitted size animates it back to the center.
 
 ### Fixed
 
