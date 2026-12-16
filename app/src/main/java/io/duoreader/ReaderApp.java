@@ -47,6 +47,7 @@ public final class ReaderApp extends Application {
   public android.content.SharedPreferences browserPrefs, collectionPrefs;
   public ReadingBindings bindings;
   public BookStateStore stateStore;
+  LibrarySort librarySort = LibrarySort.NAME;
   public MainActivity top;
   public ControlsActivity bottom;
   public ReaderUi controls;
@@ -66,6 +67,7 @@ public final class ReaderApp extends Application {
   public int theme = 2, paper = 1, font = 0, fontSize = 18, margin = 24;
   public float spacing = 1.4f, brightness = -1f;
   public boolean animate = true, awake = true, matchScreens = false;
+  public boolean stackedReading;
   public int rotation = 90;
   public boolean allowDifferentFontSizes;
   public int upperFontSize = 18, lowerFontSize = 18;
@@ -123,6 +125,7 @@ public final class ReaderApp extends Application {
     bindings = new ReadingBindings(prefs);
     stateStore = new BookStateStore(prefs);
     browserPrefs = getSharedPreferences("browser", MODE_PRIVATE);
+    librarySort = LibrarySort.stored(browserPrefs.getString("sort", ""));
     collectionPrefs = getSharedPreferences("collections", MODE_PRIVATE);
     theme = prefs.getInt("theme", 2);
     paper = prefs.getInt("paper", 1);
@@ -138,6 +141,7 @@ public final class ReaderApp extends Application {
     awake = prefs.getBoolean("awake", true);
     brightness = prefs.getFloat("brightness", -1f);
     matchScreens = prefs.getBoolean("matchScreens", false);
+    stackedReading = prefs.getBoolean("stackedReading", false);
     rotation = prefs.getInt("rotation", prefs.getBoolean("dpadBottom", true) ? 90 : 270);
     restoring = prefs.getBoolean("reading", false);
     resumePending = restoring;
@@ -145,6 +149,7 @@ public final class ReaderApp extends Application {
     typography.refresh();
     worker.execute(
         () -> {
+          stateStore.migrateLastOpened();
           try {
             LibraryImporter.recover(this);
           } catch (Exception error) {
@@ -183,9 +188,23 @@ public final class ReaderApp extends Application {
   }
 
   public String folderLabel() {
-    if (folder == null) return "Library";
+    return folderLabel(folder);
+  }
+
+  String folderTrail() {
+    StringJoiner trail = new StringJoiner("  ›  ");
+    for (String parent : folders) trail.add(folderLabel(parent));
+    return trail.add(folderLabel()).toString();
+  }
+
+  String libraryStatus() {
+    return status.isEmpty() ? entries.size() + (entries.size() == 1 ? " item" : " items") : status;
+  }
+
+  private String folderLabel(String location) {
+    if (location == null) return "Library";
     try {
-      Uri u = Uri.parse(folder);
+      Uri u = Uri.parse(location);
       String path = u.getPath();
       if ("file".equals(u.getScheme())) return new File(path).getName();
       String doc =
@@ -261,6 +280,7 @@ public final class ReaderApp extends Application {
 
   public void requestPreview(Library.Entry entry) {
     int generation = ++previewGeneration;
+    LibrarySort order = librarySort;
     TaskExecutors.cancel(previewTask, previews);
     String key = entry.uri + ":" + entry.modified + ":" + entry.size;
     selectedPreview = previewCache.get(key);
@@ -269,7 +289,7 @@ public final class ReaderApp extends Application {
     previewTask =
         previews.submit(
             () -> {
-              Library.Preview result = Library.preview(this, entry);
+              Library.Preview result = Library.preview(this, entry, order);
               main.post(
                   () -> {
                     if (generation != previewGeneration) return;
@@ -293,7 +313,7 @@ public final class ReaderApp extends Application {
   }
 
   public String collectionIcon(String uri) {
-    return CollectionIcons.valid(collectionPrefs.getString("icon." + Library.id(uri), "folder"));
+    return CollectionIcons.valid(collectionPrefs.getString("icon." + Library.id(uri), null));
   }
 
   public boolean setCollectionIcon(String uri, String icon) {
@@ -304,6 +324,13 @@ public final class ReaderApp extends Application {
             .commit();
     if (saved) changed();
     return saved;
+  }
+
+  void setLibrarySort(LibrarySort order) {
+    if (librarySort == order) return;
+    librarySort = order;
+    browserPrefs.edit().putString("sort", order.name()).apply();
+    loadFolder(folder);
   }
 
   public void loadFolder(String target) {
@@ -321,6 +348,7 @@ public final class ReaderApp extends Application {
     previewCache.clear();
     status = "Reading folder…";
     int generation = ++folderGeneration;
+    LibrarySort order = librarySort;
     saveBrowser();
     if (folderCancellation != null) folderCancellation.cancel();
     TaskExecutors.cancel(folderTask, folderWorker);
@@ -332,7 +360,7 @@ public final class ReaderApp extends Application {
               ArrayList<Library.Entry> found;
               String message = "";
               try {
-                found = Library.list(this, target, cancellation);
+                found = Library.list(this, target, cancellation, order);
               } catch (Exception e) {
                 found = new ArrayList<>();
                 message = "Folder unavailable. Choose it again in Preferences. " + e.getMessage();
@@ -358,9 +386,7 @@ public final class ReaderApp extends Application {
                     if (!result.isEmpty()) selectEntry(result.get(index));
                     status =
                         error.isEmpty()
-                            ? (result.size()
-                                + (result.size() == 1 ? " item" : " items")
-                                + " · library")
+                            ? (result.size() + (result.size() == 1 ? " item" : " items"))
                             : error;
                     changed();
                   });
@@ -420,6 +446,7 @@ public final class ReaderApp extends Application {
     status = "Opening " + entry.title + "…";
     int generation = ++openGeneration;
     final Library.Entry opened = new Library.Entry(entry.uri, entry.name, false);
+    opened.lastOpened = System.currentTimeMillis();
     opened.modified = entry.modified;
     opened.size = entry.size;
     opened.cover = entry.cover;
@@ -609,10 +636,10 @@ public final class ReaderApp extends Application {
   public void paginate() {
     if (book == null) return;
     try {
-      topPage = page(position, topWidth, topHeight);
+      topPage = paginator.screenPage(position, false);
       position = topPage.start;
       paginator.rememberSpread(position);
-      bottomPage = end(topPage.next) ? null : page(topPage.next, bottomWidth, bottomHeight, true);
+      bottomPage = end(topPage.next) ? null : paginator.screenPage(topPage.next, true);
     } catch (Exception e) {
       status = "Page error: " + e.getMessage();
       Log.e("DuoReader", "Pagination", e);
@@ -621,6 +648,15 @@ public final class ReaderApp extends Application {
 
   public Location spreadEnd() {
     return bottomPage != null ? bottomPage.next : topPage != null ? topPage.next : position;
+  }
+
+  void setStackedReading(boolean stacked) {
+    if (stackedReading == stacked) return;
+    turns.cancel();
+    back.clear();
+    forward.clear();
+    stackedReading = stacked;
+    appearance();
   }
 
   public void dimensions(boolean lower, int width, int height) {
@@ -659,7 +695,8 @@ public final class ReaderApp extends Application {
 
   public Location turnTarget(int direction) {
     if (direction > 0) {
-      Location next = forward.isEmpty() ? spreadEnd() : forward.peekLast();
+      Location next = forward.peekLast();
+      if (next == null) next = stackedReading && topPage != null ? topPage.next : spreadEnd();
       return end(next) ? null : next;
     }
     if (position.chapter == 0 && position.offset == 0) return null;
@@ -706,13 +743,35 @@ public final class ReaderApp extends Application {
     changed();
   }
 
+  public boolean endSelections() {
+    boolean active = false;
+    if (top != null && top.paper != null) {
+      active |= top.paper.selectionActive;
+      top.paper.endSelection();
+    }
+    if (controls != null && controls.paper != null) {
+      active |= controls.paper.selectionActive;
+      controls.paper.endSelection();
+    }
+    return active;
+  }
+
   public void library() {
+    boolean refreshOrder = !mode.equals("library")
+        && (librarySort == LibrarySort.OPENED || librarySort == LibrarySort.MODIFIED);
+    if (!mode.equals("library")) status = "";
+    endSelections();
     turns.cancel();
     comics.suspend();
     resumePending = false;
     restoring = false;
     cancelOpen();
     mode = "library";
+    if (refreshOrder && folder != null) {
+      save();
+      loadFolder(folder);
+      return;
+    }
     Library.Entry target = null;
     if (selected != null)
       for (Library.Entry entry : entries)
@@ -768,6 +827,7 @@ public final class ReaderApp extends Application {
   }
 
   public void resume() {
+    if (current != null && mode.equals("library")) current.lastOpened = System.currentTimeMillis();
     if (comics.active()) {
       mode = "comic";
       save();
@@ -838,6 +898,7 @@ public final class ReaderApp extends Application {
           .putString("lastName", current.name)
           .putLong("lastModified", current.modified)
           .putLong("lastSize", current.size)
+          .putLong(bookKey() + "lastOpened", current.lastOpened)
           .putString(bookKey() + "title", current.title)
           .putInt(bookKey() + "chapter", position.chapter)
           .putInt(bookKey() + "offset", position.offset)
@@ -878,6 +939,7 @@ public final class ReaderApp extends Application {
   }
 
   public void appearance() {
+    endSelections();
     ReaderSettings.sanitize(this);
     typography.refresh();
     turns.cancel();
@@ -897,6 +959,7 @@ public final class ReaderApp extends Application {
         .putBoolean("awake", awake)
         .putFloat("brightness", brightness)
         .putBoolean("matchScreens", matchScreens)
+        .putBoolean("stackedReading", stackedReading)
         .putInt("rotation", rotation)
         .remove("dpadBottom")
         .apply();

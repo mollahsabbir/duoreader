@@ -28,7 +28,7 @@ public final class Library {
   public static final class Entry {
     public String uri, name, title, author = "", description = "", error = "";
     public boolean folder, loaded, hasCover;
-    public long modified, size;
+    public long modified, size, lastOpened;
     public final long stableId;
     public Bitmap cover, heroCover;
 
@@ -47,11 +47,16 @@ public final class Library {
   }
 
   public static ArrayList<Entry> list(Context context, String location) throws Exception {
-    return list(context, location, null);
+    return list(context, location, null, LibrarySort.NAME);
   }
 
   public static ArrayList<Entry> list(
-      Context context, String location, android.os.CancellationSignal cancellation)
+      Context context, String location, android.os.CancellationSignal cancellation) throws Exception {
+    return list(context, location, cancellation, LibrarySort.NAME);
+  }
+
+  static ArrayList<Entry> list(
+      Context context, String location, android.os.CancellationSignal cancellation, LibrarySort order)
       throws Exception {
     ArrayList<Entry> result = new ArrayList<>();
     Uri uri = Uri.parse(location);
@@ -103,14 +108,7 @@ public final class Library {
         }
       }
     }
-    Collections.sort(
-        result,
-        (a, b) -> {
-          if (a.folder != b.folder) return a.folder ? -1 : 1;
-          int order = a.name.compareToIgnoreCase(b.name);
-          if (order == 0) order = a.name.compareTo(b.name);
-          return order == 0 ? a.uri.compareTo(b.uri) : order;
-        });
+    order.order(result, ((ReaderApp) context.getApplicationContext()).stateStore, cancellation);
     return result;
   }
 
@@ -169,10 +167,14 @@ public final class Library {
   }
 
   public static Preview preview(Context context, Entry entry) {
+    return preview(context, entry, LibrarySort.NAME);
+  }
+
+  static Preview preview(Context context, Entry entry, LibrarySort order) {
     Preview p = new Preview();
     try {
       if (entry.folder) {
-        p.children = list(context, entry.uri);
+        p.children = list(context, entry.uri, null, order);
         for (Entry e : p.children)
           if (e.folder) p.collections++;
           else p.books++;

@@ -20,6 +20,7 @@ public final class LibraryTests extends Instrumentation {
   JSONArray checks = new JSONArray();
   File fixture;
   String originalRoot;
+  String originalIconGroup;
   boolean hadIconSet;
   int originalIconSet;
 
@@ -53,10 +54,14 @@ public final class LibraryTests extends Instrumentation {
   }
 
   void press(int key) {
+    input("keyevent " + key);
+  }
+
+  void input(String command) {
     try (ParcelFileDescriptor fd =
             getUiAutomation()
                 .executeShellCommand(
-                    "input -d " + app.bottom.getDisplay().getDisplayId() + " keyevent " + key);
+                    "input -d " + app.bottom.getDisplay().getDisplayId() + " " + command);
         InputStream in = new FileInputStream(fd.getFileDescriptor())) {
       byte[] b = new byte[256];
       while (in.read(b) != -1) {}
@@ -72,7 +77,7 @@ public final class LibraryTests extends Instrumentation {
         .startActivity(
             getTargetContext()
                 .getPackageManager()
-                .getLaunchIntentForPackage("io.duoreader")
+                .getLaunchIntentForPackage(getTargetContext().getPackageName())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
             ActivityOptions.makeBasic().setLaunchDisplayId(0).toBundle());
   }
@@ -96,6 +101,93 @@ public final class LibraryTests extends Instrumentation {
         if (found != null) return found;
       }
     return null;
+  }
+
+  void collectionArt() throws Exception {
+    Set<String> ids = new HashSet<>(), drawings = new HashSet<>();
+    Bitmap image = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
+    Canvas canvas = new Canvas(image);
+    int[] colors = new int[24 * 24];
+    try {
+      for (CollectionIcons.Group group : CollectionIcons.SETS) {
+        for (CollectionIcons.Symbol symbol : group.icons) {
+          if (!ids.add(symbol.id) || CollectionIcons.find(symbol.id) != symbol)
+            throw new AssertionError("Duplicate or unreachable icon " + symbol.id);
+          String first = null;
+          for (LibraryTheme theme : LibraryTheme.ALL) {
+            image.eraseColor(Color.TRANSPARENT);
+            CollectionIcons.icon(getTargetContext(), symbol.id, theme, 24).draw(canvas);
+            image.getPixels(colors, 0, 24, 0, 0, 24, 24);
+            StringBuilder indexed = new StringBuilder(colors.length);
+            int opaque = 0, bright = 0;
+            for (int color : colors) {
+              indexed.append(Color.alpha(color) >= 128 ? '#' : '.');
+              if (Color.alpha(color) < 215) continue;
+              opaque++;
+              float glyph = Color.luminance(color) + .05f, surface = Color.luminance(theme.surface) + .05f;
+              if (Math.max(glyph, surface) / Math.min(glyph, surface) >= 3) bright++;
+            }
+            if (opaque < 16 || bright < opaque * .9f)
+              throw new AssertionError("Insufficient visible strokes for " + symbol.id + " in " + theme.name);
+            String shape = indexed.toString();
+            if (first == null) {
+              if (!drawings.add(shape) || shape.indexOf('#') < 0 || shape.indexOf('.') < 0)
+                throw new AssertionError("Missing or repeated artwork for " + symbol.id);
+              first = shape;
+            } else if (!first.equals(shape)) throw new AssertionError("Theme changed " + symbol.id);
+          }
+        }
+      }
+    } finally {
+      image.recycle();
+    }
+    check("All 81 icons have distinct small silhouettes and readable strokes in all five palettes", ids.size() == 81);
+    check("Missing and obsolete IDs return the explicit Folder drawable",
+        CollectionIcons.find(null) == CollectionIcons.DEFAULT_FOLDER
+            && CollectionIcons.find("obsolete").resource == R.drawable.ci_folder);
+  }
+
+  void tapPickerLabel(String text) throws Exception {
+    until(() -> {
+      View v = find(app.controls.dialogSurface, text);
+      return v != null && v.isShown() && v.getWidth() > 0;
+    }, text);
+    int[] point = new int[2];
+    ui(() -> {
+      View v = find(app.controls.dialogSurface, text);
+      v.requestRectangleOnScreen(new Rect(0, 0, v.getWidth(), v.getHeight()), true);
+      int[] p = ScreenCoordinates.point(v, v.getWidth() / 2f, v.getHeight() / 2f);
+      point[0] = p[0];
+      point[1] = p[1];
+    });
+    input("tap " + point[0] + " " + point[1]);
+  }
+
+  void expandedPicker(String uri) throws Exception {
+    String prefKey = "icon." + Library.id(uri);
+    ui(() -> app.collectionPrefs.edit().putString(prefKey, "removed-in-update")
+        .putString("iconGroup", "animals").commit());
+    check("Retired saved artwork displays as Folder", app.collectionIcon(uri).equals("folder"));
+    press(KeyEvent.KEYCODE_BUTTON_Y);
+    press(KeyEvent.KEYCODE_BUTTON_L1);
+    GridView last = grid(app.controls.dialogSurface);
+    check("L1 wraps from the default Folder group to Weather",
+        last.getCount() == 7 && "tornado".equals(last.getItemAtPosition(6)));
+    tapPickerLabel("Tornado");
+    check("Touch saves the last icon to the selected collection",
+        app.controls.dialog == null && app.collectionIcon(uri).equals("tornado"));
+
+    ui(() -> app.collectionPrefs.edit().putString("iconGroup", "animals").commit());
+    press(KeyEvent.KEYCODE_BUTTON_Y);
+    check("Reopening locates the saved icon even if a different group was used last",
+        grid(app.controls.dialogSurface).getSelectedItemPosition() == 6);
+    press(KeyEvent.KEYCODE_BUTTON_R1);
+    check("R1 wraps forward from Weather to Library",
+        "folder".equals(grid(app.controls.dialogSurface).getItemAtPosition(0)));
+    tapPickerLabel("Arcade & media");
+    check("Touch can switch to the five arcade icons", grid(app.controls.dialogSurface).getCount() == 5);
+    press(KeyEvent.KEYCODE_BUTTON_A);
+    check("The controller applies a new icon", app.collectionIcon(uri).equals("arcade-cabinet"));
   }
 
   void select(String name) throws Exception {
@@ -183,6 +275,7 @@ public final class LibraryTests extends Instrumentation {
       originalRoot = app.root;
       hadIconSet = app.collectionPrefs.contains("iconSet");
       originalIconSet = app.collectionPrefs.getInt("iconSet", 0);
+      originalIconGroup = app.collectionPrefs.getString("iconGroup", null);
       fixture = new File(getTargetContext().getCacheDir(), "library-v05-test");
       fixture.mkdirs();
       File empty = new File(fixture, "A Empty"), collection = new File(fixture, "B Stories");
@@ -198,6 +291,17 @@ public final class LibraryTests extends Instrumentation {
       new FileOutputStream(new File(fixture, "ignore.pdf")).close();
       ui(() -> app.setRoot(Uri.fromFile(fixture).toString()));
       until(() -> !app.loadingFolder && app.entries.size() == 4, "fixture library");
+      until(() -> app.controls.list.getChildCount() > 0, "measured library rows");
+      ui(() -> {
+        ListView list = app.controls.list;
+        int row = list.getChildAt(0).getHeight(), gap = list.getDividerHeight();
+        int space = list.getHeight() - list.getPaddingTop() - list.getPaddingBottom();
+        Bundle measurement = new Bundle();
+        measurement.putString("stream", "Library layout at " + app.rotation + " degrees: "
+            + space + " px list, " + row + " px row, " + gap + " px gap, "
+            + (space + gap) / (row + gap) + " complete rows\n");
+        sendStatus(0, measurement);
+      });
       check(
           "Collections precede books and unsupported files are hidden",
           app.entries.get(0).folder && app.entries.get(1).folder && !app.entries.get(2).folder);
@@ -236,30 +340,33 @@ public final class LibraryTests extends Instrumentation {
           "Collection preview lists its books",
           app.selectedPreview.books == 1
               && app.selectedPreview.children.get(0).name.equals("Opening.epub"));
-      ui(() -> app.collectionPrefs.edit().putInt("iconSet", 0).commit());
+      ui(() -> app.collectionPrefs.edit().remove("icon." + Library.id(app.selected.uri))
+          .remove("iconGroup").putInt("iconSet", 0).commit());
       press(KeyEvent.KEYCODE_BUTTON_Y);
       check(
           "Y opens an icon grid covering the small display",
           app.controls.dialog != null
               && app.controls.dialog.getWindow().getAttributes().width == -1
               && app.controls.dialog.getWindow().getAttributes().height == -1
-              && grid(app.controls.dialog.getWindow().getDecorView()).getCount() == 8);
+              && grid(app.controls.dialog.getWindow().getDecorView()).getCount() == 7);
       capture("v05-icon-picker", app.controls.dialog.getWindow().getDecorView());
       press(KeyEvent.KEYCODE_BUTTON_R1);
       check(
           "Shoulder buttons switch matching icon sets",
-          find(app.controls.dialog.getWindow().getDecorView(), "Sword") != null);
+          "castaway".equals(grid(app.controls.dialogSurface).getItemAtPosition(0)));
       press(KeyEvent.KEYCODE_BUTTON_R1);
       press(KeyEvent.KEYCODE_BUTTON_A);
       check(
           "A applies the focused themed icon to this collection",
           app.controls.dialog == null
-              && app.collectionIcon(app.selected.uri).equals("tree")
+              && app.collectionIcon(app.selected.uri).equals("tall-grass")
               && app.collectionIcon(Uri.fromFile(empty).toString()).equals("folder"));
       String iconKey = "icon." + Library.id(app.selected.uri);
       check(
           "Collection icon is durably associated with the folder URI",
-          app.collectionPrefs.getString(iconKey, "").equals("tree"));
+          app.collectionPrefs.getString(iconKey, "").equals("tall-grass"));
+      collectionArt();
+      expandedPicker(app.selected.uri);
       select("Description.epub");
       until(() -> !app.previewLoading, "description");
       check(
@@ -423,6 +530,8 @@ public final class LibraryTests extends Instrumentation {
       android.content.SharedPreferences.Editor edit = app.collectionPrefs.edit();
       if (hadIconSet) edit.putInt("iconSet", originalIconSet);
       else edit.remove("iconSet");
+      if (originalIconGroup != null) edit.putString("iconGroup", originalIconGroup);
+      else edit.remove("iconGroup");
       if (fixture != null)
         edit.remove("icon." + Library.id(Uri.fromFile(new File(fixture, "B Stories")).toString()));
       edit.commit();

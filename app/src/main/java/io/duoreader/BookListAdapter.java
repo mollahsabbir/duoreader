@@ -77,11 +77,10 @@ final class BookListAdapter extends BaseAdapter {
             : !entry.error.isEmpty()
                 ? "Unreadable document · open for details"
                 : entry.author.isEmpty() ? DocumentFormat.of(entry.name).name() : entry.author);
-    holder.progress.setVisibility(entry.folder ? View.GONE : View.VISIBLE);
-    if (!entry.folder) {
-      int percent = ui.app.prefs.getInt(ui.app.key(entry.uri) + "percent", 0);
-      holder.progress.setText(percent == 0 ? "New book" : percent + "% read");
-    }
+    int percent = entry.folder ? 0 : ui.app.prefs.getInt(ui.app.key(entry.uri) + "percent", 0);
+    holder.progress.setVisibility(percent > 0 ? View.VISIBLE : View.GONE);
+    holder.progress.setText(percent + "%");
+    holder.progress.setContentDescription(percent + "% read");
     String symbol =
         entry.folder ? ui.app.collectionIcon(entry.uri) : entry.cover == null ? "book" : "";
     if (holder.bitmap != entry.cover || !holder.symbol.equals(symbol)) {
@@ -89,11 +88,11 @@ final class BookListAdapter extends BaseAdapter {
       holder.symbol = symbol;
       if (symbol.isEmpty()) holder.art.setImageBitmap(entry.cover);
       else
-        holder.art.setImageDrawable(CollectionIcons.icon(symbol, ui.app.libraryTheme(), ui.dp(43)));
+        holder.art.setImageDrawable(CollectionIcons.icon(ui.activity, symbol, ui.app.libraryTheme(), ui.dp(32)));
     }
     holder.art.setContentDescription(
         entry.folder
-            ? CollectionIcons.NAMES[CollectionIcons.index(symbol)] + " collection icon"
+            ? CollectionIcons.find(symbol).name + " collection icon"
             : "Book cover");
     return holder.root;
   }
@@ -108,26 +107,22 @@ final class BookListAdapter extends BaseAdapter {
     String symbol = "?";
 
     Holder() {
-      root.setPadding(ui.dp(9), ui.dp(9), ui.dp(12), ui.dp(9));
-      root.setMinimumHeight(ui.dp(93));
+      root.setPadding(ui.dp(8), ui.dp(4), ui.dp(9), ui.dp(4));
+      root.setMinimumHeight(ui.dp(52));
       root.setBackground(ui.controlBackground());
       art.setScaleType(ImageView.ScaleType.FIT_CENTER);
-      art.setPadding(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3));
-      root.addView(art, new LinearLayout.LayoutParams(ui.dp(49), ui.dp(72)));
+      root.addView(art, new LinearLayout.LayoutParams(ui.dp(32), ui.dp(42)));
       LinearLayout labels = ui.column();
-      labels.setPadding(ui.dp(13), 0, ui.dp(8), 0);
-      title.setMaxLines(2);
+      labels.setPadding(ui.dp(9), 0, ui.dp(6), 0);
+      title.setSingleLine(true);
       title.setEllipsize(android.text.TextUtils.TruncateAt.END);
       title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 0));
       author.setMaxLines(1);
       author.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      author.setPadding(0, ui.dp(5), 0, 0);
-      progress.setPadding(0, ui.dp(5), 0, 0);
       labels.addView(title);
       labels.addView(author);
-      labels.addView(progress);
       root.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-      root.addView(ui.text("›", 23, ui.muted()), new LinearLayout.LayoutParams(ui.dp(15), -2));
+      root.addView(progress, new LinearLayout.LayoutParams(-2, -2));
       root.setTag(R.id.book_row_holder, this);
     }
   }

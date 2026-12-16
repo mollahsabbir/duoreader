@@ -26,11 +26,11 @@ public final class SpreadTurn {
     target = app.turnTarget(dir);
     if (target == null) return false;
     try {
-      ReaderApp.Page first = app.page(target, app.topWidth, app.topHeight);
+      ReaderApp.Page first = app.paginator.screenPage(target, false);
       ReaderApp.Page second =
           app.end(first.next)
               ? null
-              : app.page(first.next, app.bottomWidth, app.bottomHeight, true);
+              : app.paginator.screenPage(first.next, true);
       upper = app.top == null ? null : app.top.paper;
       lower = app.controls == null ? null : app.controls.paper;
       direction = dir;
@@ -53,7 +53,7 @@ public final class SpreadTurn {
   }
 
   public void start(int dir) {
-    if (prepare(dir, false)) settle(1, true, 400);
+    if (prepare(dir, false)) settle(1, true, app.stackedReading ? 240 : 400);
   }
 
   public boolean beginDrag(int dir) {
@@ -61,8 +61,13 @@ public final class SpreadTurn {
   }
 
   public void drag(float amount) {
+    if (!active || !interactive) return;
+    if (app.stackedReading) {
+      frame(amount);
+      return;
+    }
     // The crease travels half as far as the held edge; that edge moves with the finger.
-    if (active && interactive) frame(Math.max(0, Math.min(.5f, amount * .25f)));
+    frame(Math.max(0, Math.min(.5f, amount * .25f)));
   }
 
   public void drag(float amount, float origin, float angle) {
@@ -78,9 +83,9 @@ public final class SpreadTurn {
   public void release(boolean commit, float pixelsPerSecond) {
     if (active && interactive) {
       interactive = false;
-      float width = lower == null ? 960 : Math.max(1, lower.getWidth());
-      float speed = Math.min(4, Math.abs(pixelsPerSecond) / width);
-      long total = Math.round(760 - 540 * Math.min(1, speed / 3));
+      float extent = lower == null ? 960 : lower.dragExtent();
+      float speed = Math.min(4, Math.abs(pixelsPerSecond) / extent);
+      long total = app.stackedReading ? 280 : Math.round(760 - 540 * Math.min(1, speed / 3));
       settle(commit ? 1 : 0, commit, total);
     }
   }
@@ -89,8 +94,8 @@ public final class SpreadTurn {
     progress = Math.max(0, Math.min(1, value));
     float first = Math.max(0, Math.min(1, progress * 2)),
         second = Math.max(0, Math.min(1, progress * 2 - 1));
-    upperProgress = direction > 0 ? second : first;
-    lowerProgress = direction > 0 ? first : second;
+    upperProgress = app.stackedReading ? progress : (direction > 0 ? second : first);
+    lowerProgress = app.stackedReading ? progress : (direction > 0 ? first : second);
     if (upper != null) upper.turnFrame(upperProgress, originY, tilt);
     if (lower != null) lower.turnFrame(lowerProgress, originY, tilt);
   }

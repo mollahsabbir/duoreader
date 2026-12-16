@@ -15,6 +15,9 @@ Uses both displays through standard Android APIs, with no launcher dependency.
 - EPUB 2/3: two consecutive pages, with per-book progress and resume after restarts.
 - CBZ/CBR: two-page comic spreads, natural filename order, page picker, covers,
   saved progress and downsampling for large scans.
+- Stacked reading for EPUBs and comics. Each turn moves the lower page to the
+  upper screen and brings one new page onto the lower screen.
+- Independent pinch zoom and one-finger panning for comics on either display.
 - EPUB fonts, text size, line spacing, margins, left/justified/right alignment,
   brightness and light/warm/night page colors.
 - Physical font-size matching across displays by default; optional independent
@@ -22,7 +25,7 @@ Uses both displays through standard Android APIs, with no launcher dependency.
 - Synchronized EPUB page curls with corner lift, tilt, correct reflected text,
   finger tracking and speed-sensitive release.
 - Contents, full-text search with highlighted matches, bookmarks, colored
-  highlights and an offline English dictionary.
+  highlights on either screen and an offline English dictionary.
 - Notes with visible passage badges, multiline editing, line numbers, soft wrap
   and vertical scrolling. Tap a note badge to read or edit it.
 
@@ -38,8 +41,14 @@ Uses both displays through standard Android APIs, with no launcher dependency.
 
 **Library and controls**
 
-- A chosen Android folder and its collections, book covers, excerpts and themed
-  collection icons.
+- Tap **Sort** or press **R1** for file name in either direction, recently opened, recently
+  modified or file type. Collections stay first. The choice applies throughout the library.
+- The smaller display has a compact book list with **Resume**, **Sort**, **+**
+  and **Menu**. The larger display shows the current folder, count, sort order,
+  button guide and a preview of the selected item.
+- A chosen Android folder and its collections, book covers, excerpts and 81
+  theme-colored collection icons. Select a collection and press **Y** to browse
+  ten themes by swipe or **L1/R1**. A missing icon displays as Folder.
 - Create collections/documents; move files or collections, including back to
   the root. Moves retain reading data; deletion asks for confirmation.
 - Import supported files from other locations into the current collection.
@@ -58,18 +67,22 @@ Uses both displays through standard Android APIs, with no launcher dependency.
 
 1. Download **Duo-Reader.apk** from [Releases](https://github.com/mollahsabbir/duoreader/releases/latest)
    under **Assets**. Install over the previous version to retain app data.
-2. Open **Preferences → Choose Android folder** and select your document folder.
+2. Open **Menu → Choose default books folder** and select your document folder.
    Subfolders become collections. Existing users may need to select the folder
    again to grant write access for editing and library management.
 3. Open a document. In an EPUB, tap the smaller page for controls; long-press
-   text to highlight, copy, annotate or define it. Tap its upper-right corner
-   to bookmark. **Library** in the top quick menu returns to browsing.
+   text on either screen to highlight, copy, annotate or define it. Tap the smaller
+   page's upper-right corner to bookmark. **Library** in the top quick menu returns
+   to browsing.
 
 Choose rotation and matched page areas in **Menu/Preferences**. Separate EPUB
 font sizes require **Advanced display settings → Allow different font sizes**.
+Choose **Menu → Page turns → Stacked** to advance one screen at a time. Swipe up
+on the smaller screen to go forward or down to go back. The usual left/right
+swipes and page-turn buttons also work. **Book spread** advances two screens.
 
 Use **+** to create collections/TXT/Markdown files or **Import files** to copy up
-to 64 supported files from Android's picker. **Manage** moves or deletes the
+to 64 supported files from Android's picker. **Menu → Manage selected item** moves or deletes the
 selected item. Some providers support moving individual files but not whole folders.
 
 In the editor, **Save** writes the original; unsaved edits remain local drafts.
@@ -81,7 +94,7 @@ switches between cursor movement and keyboard navigation; **A** selects a key.
 | EPUB control | Default action |
 | --- | --- |
 | D-pad up / down | Font size up / down |
-| D-pad left / right; L1 / R1 | Previous / next spread |
+| D-pad left / right; L1 / R1 | Turn backward / forward |
 | A / B | Show controls or confirm / back |
 | X / Start | Menu |
 | Y | Bookmark the smaller page |
@@ -89,7 +102,10 @@ switches between cursor movement and keyboard navigation; **A** selects a key.
 
 In the library, up/down selects; right/A opens; left/B goes to the parent.
 Change EPUB shortcuts in **Menu → Keybindings**. Comics use left/right or
-L1/R1 to turn spreads; tap the smaller screen for page controls.
+L1/R1 to turn pages; tap the smaller screen for page controls.
+Pinch a comic page to zoom up to 4×, then drag to pan. Pinch below its fitted
+size and release to ease the whole page back into view. At fitted size, swiping
+the smaller screen turns the page.
 
 ## Compatibility and limits
 

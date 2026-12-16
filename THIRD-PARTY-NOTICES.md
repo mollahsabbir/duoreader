@@ -1,5 +1,11 @@
 # Third-party notices
 
+## Collection icons
+
+The library includes outline artwork adapted from Tabler Icons v3.31.0 by Paweł Kuna.
+The APK includes the [MIT license](app/src/main/assets/licenses/tabler-icons.txt).
+[Tabler Icons source](https://github.com/tabler/tabler-icons/tree/v3.31.0).
+
 ## Markdown parser
 
 CommonMark Java 0.33.0, Copyright 2015 Robin Stocker. BSD 2-Clause license.

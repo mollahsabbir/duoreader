@@ -6,8 +6,8 @@ import android.view.KeyEvent;
 /** Reading shortcuts only. Dialog and library navigation always keep their usual keys. */
 public final class ReadingBindings {
   public enum Action {
-    PREVIOUS("previous", "Previous spread", true),
-    NEXT("next", "Next spread", true),
+    PREVIOUS("previous", "Turn backward", true),
+    NEXT("next", "Turn forward", true),
     FONT_UP("font_up", "Font size +", true),
     FONT_DOWN("font_down", "Font size −", true),
     COLORS("colors", "Cycle page colors", false),

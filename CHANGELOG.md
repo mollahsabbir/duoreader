@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased]
+
+## [0.7.1] — 2026-12-15
+
+### Added
+
+- Stacked page turns for EPUBs and comics advance one screen at a time. Choose
+  the mode from either reader menu or Preferences.
+- Pinch to zoom and drag to pan comic pages on either display. Releasing a page
+  below its fitted size animates it back to the center.
+- 49 new collection icons and redrawn artwork for the 32 existing choices.
+  The picker groups all 81 by theme and uses Folder for retired icons.
+- Sort the library by file name, last opened, last modified or file type. The
+  selected document and sort preference are retained when browsing collections.
+
+### Changed
+
+- The smaller display has a single library toolbar and compact book rows. The
+  larger display shows the folder path, item count, sort order and controller guide.
+
+### Fixed
+
+- Enable EPUB passage selection on the larger screen, with highlights and notes
+  anchored to that page and selection controls kept within its rotated viewport.
+
 ## [0.7.0] — 2026-11-25
 
 ### Added
@@ -55,5 +80,7 @@
   matched page areas, page curls, search, bookmarks, highlights, notes,
   English dictionary and configurable button controls.
 
+[Unreleased]: https://github.com/mollahsabbir/duoreader/compare/v0.7.1...develop
+[0.7.1]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.1
 [0.7.0]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.0
 [0.6.1]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.6.1

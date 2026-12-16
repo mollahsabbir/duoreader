@@ -146,7 +146,7 @@ public final class TouchNavigationTests extends Instrumentation {
           .startActivity(
               getTargetContext()
                   .getPackageManager()
-                  .getLaunchIntentForPackage("io.duoreader")
+                  .getLaunchIntentForPackage(getTargetContext().getPackageName())
                   .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
               ActivityOptions.makeBasic().setLaunchDisplayId(0).toBundle());
       until(
@@ -162,6 +162,11 @@ public final class TouchNavigationTests extends Instrumentation {
       copy(TestBooks.create(app), new File(books, "Book.epub"));
       ui(() -> app.setRoot(Uri.fromFile(root).toString()));
       until(() -> !app.loadingFolder && app.entries.size() == 2, "touch fixture");
+      // The OS scales the entire secondary window during launch, outside the view's own matrix.
+      // Wait for the interactive window to settle before mapping the first tap to display pixels.
+      until(() -> app.bottom.hasWindowFocus() && app.controls.list.getChildCount() == 2,
+          "visible touch targets");
+      getUiAutomation().waitForIdle(750, 6000);
       tap("B Books");
       until(
           () -> !app.loadingFolder && app.folder.equals(Uri.fromFile(books).toString()),

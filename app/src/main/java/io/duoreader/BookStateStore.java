@@ -19,6 +19,18 @@ public final class BookStateStore {
     this.preferences = preferences;
   }
 
+  long lastOpened(String uri) {
+    return preferences.getLong(key(uri) + "lastOpened", 0);
+  }
+
+  void migrateLastOpened() {
+    String last = preferences.getString("lastUri", "");
+    if (last.isEmpty()) return;
+    String field = key(last) + "lastOpened";
+    // Older builds remember only the last URI. Rank it above unopened books until it is read again.
+    if (!preferences.contains(field)) preferences.edit().putLong(field, 1L).apply();
+  }
+
   public synchronized String key(String uri) {
     String cached = keys.get(uri);
     if (cached != null) return cached;
@@ -58,6 +70,8 @@ public final class BookStateStore {
     if (oldUri.equals(newUri)) return;
     String oldKey = key(oldUri), newKey = key(newUri);
     SharedPreferences.Editor edit = preferences.edit().putString(newKey + "uri", newUri);
+    if (preferences.contains(oldKey + "lastOpened"))
+      edit.putLong(newKey + "lastOpened", lastOpened(oldUri));
     for (String field : new String[] {"chapter", "offset", "percent", "comicPage"})
       if (preferences.contains(oldKey + field))
         edit.putInt(newKey + field, preferences.getInt(oldKey + field, 0));
