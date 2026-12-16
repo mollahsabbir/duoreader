@@ -89,11 +89,11 @@ final class BookListAdapter extends BaseAdapter {
       holder.symbol = symbol;
       if (symbol.isEmpty()) holder.art.setImageBitmap(entry.cover);
       else
-        holder.art.setImageDrawable(CollectionIcons.icon(symbol, ui.app.libraryTheme(), ui.dp(43)));
+        holder.art.setImageDrawable(CollectionIcons.icon(ui.activity, symbol, ui.app.libraryTheme(), ui.dp(43)));
     }
     holder.art.setContentDescription(
         entry.folder
-            ? CollectionIcons.NAMES[CollectionIcons.index(symbol)] + " collection icon"
+            ? CollectionIcons.find(symbol).name + " collection icon"
             : "Book cover");
     return holder.root;
   }

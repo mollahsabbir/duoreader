@@ -9,6 +9,7 @@ import java.util.*;
 
 /** A bounded, read-only composition. No scroll view or hidden overflow on the left panel. */
 public final class LibraryPreview {
+  private final View view;
   private final Canvas c;
   private final ReaderApp app;
   private final LibraryTheme t;
@@ -16,6 +17,7 @@ public final class LibraryPreview {
   private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
   private LibraryPreview(View view, Canvas canvas, ReaderApp app) {
+    this.view = view;
     this.c = canvas;
     this.app = app;
     t = app.libraryTheme();
@@ -59,7 +61,7 @@ public final class LibraryPreview {
   }
 
   private void icon(String id, float x, float y, float size) {
-    Drawable d = CollectionIcons.icon(id, t, (int) size);
+    Drawable d = CollectionIcons.icon(view.getContext(), id, t, (int) size);
     d.setBounds((int) x, (int) y, (int) (x + size), (int) (y + size));
     d.draw(c);
   }

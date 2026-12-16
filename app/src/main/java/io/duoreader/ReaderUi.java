@@ -890,13 +890,8 @@ public final class ReaderUi {
       toast("Select a collection to change its icon");
       return;
     }
-    iconSet =
-        Math.max(
-            0,
-            Math.min(
-                3,
-                app.collectionPrefs.getInt(
-                    "iconSet", CollectionIcons.index(app.collectionIcon(app.selected.uri)) / 8)));
+    String saved = app.collectionPrefs.getString("icon." + Library.id(app.selected.uri), null);
+    iconSet = CollectionIcons.pickerGroup(app.collectionPrefs, saved);
     iconPicker(app.selected.uri, app.selected.title);
   }
 
@@ -922,20 +917,26 @@ public final class ReaderUi {
     name.setEllipsize(TextUtils.TruncateAt.END);
     name.setPadding(dp(2), dp(5), dp(2), dp(12));
     body.addView(name);
+    CollectionIcons.Group group = CollectionIcons.SETS[iconSet];
+    HorizontalScrollView tabScroll = new HorizontalScrollView(activity);
+    tabScroll.setFillViewport(true);
     LinearLayout tabs = row();
     for (int i = 0; i < CollectionIcons.SETS.length; i++) {
       final int set = i;
       Button tab =
           button(
-              CollectionIcons.SETS[i],
+              CollectionIcons.SETS[i].name,
               () -> {
                 iconSet = set;
                 iconPicker(uri, title);
               });
       tab.setSelected(i == iconSet);
-      addWeighted(tabs, tab);
+      LinearLayout.LayoutParams tabSize = new LinearLayout.LayoutParams(-2, dp(44));
+      tabSize.setMargins(dp(3), dp(3), dp(3), dp(3));
+      tabs.addView(tab, tabSize);
     }
-    body.addView(tabs);
+    tabScroll.addView(tabs);
+    body.addView(tabScroll);
     GridView grid = new GridView(activity);
     grid.setNumColumns(4);
     grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
@@ -945,56 +946,54 @@ public final class ReaderUi {
     grid.setClipToPadding(false);
     grid.setSelector(shape(Color.TRANSPARENT, accent(), 2));
     grid.setDrawSelectorOnTop(true);
-    final int start = iconSet * 8;
     final String chosen = app.collectionIcon(uri);
     int cellHeight = Math.max(dp(100), Math.min(dp(190), (root.getHeight() - dp(208)) / 2));
     grid.setAdapter(
         new BaseAdapter() {
           public int getCount() {
-            return 8;
+            return group.icons.length;
           }
 
           public Object getItem(int position) {
-            return CollectionIcons.IDS[start + position];
+            return group.icons[position].id;
           }
 
           public long getItemId(int position) {
-            return start + position;
+            return position;
           }
 
           public View getView(int position, View convert, ViewGroup parent) {
-            int index = start + position;
+            CollectionIcons.Symbol symbol = group.icons[position];
+            boolean current = chosen.equals(symbol.id);
             LinearLayout cell = column();
             cell.setGravity(Gravity.CENTER);
             cell.setPadding(dp(6), dp(9), dp(6), dp(8));
             cell.setBackground(
                 shape(
-                    chosen.equals(CollectionIcons.IDS[index]) ? app.libraryTheme().soft : surface(),
-                    chosen.equals(CollectionIcons.IDS[index]) ? accent() : line(),
+                    current ? app.libraryTheme().soft : surface(),
+                    current ? accent() : line(),
                     1));
             ImageView icon = new ImageView(activity);
             icon.setImageDrawable(
-                CollectionIcons.icon(CollectionIcons.IDS[index], app.libraryTheme(), dp(68)));
+                CollectionIcons.icon(activity, symbol.id, app.libraryTheme(), dp(68)));
             cell.addView(icon, new LinearLayout.LayoutParams(dp(68), dp(68)));
-            TextView label = text(CollectionIcons.NAMES[index], 12, ink());
-            label.setSingleLine(true);
+            TextView label = text(symbol.name, 12, ink());
+            label.setMaxLines(2);
             label.setEllipsize(TextUtils.TruncateAt.END);
             label.setGravity(Gravity.CENTER);
             label.setPadding(0, dp(10), 0, 0);
             cell.addView(label, new LinearLayout.LayoutParams(-1, -2));
-            cell.setContentDescription(
-                CollectionIcons.NAMES[index]
-                    + (chosen.equals(CollectionIcons.IDS[index]) ? ", current icon" : ""));
+            cell.setContentDescription(symbol.name + (current ? ", current icon" : ""));
             cell.setLayoutParams(new AbsListView.LayoutParams(-1, cellHeight));
             return cell;
           }
         });
     java.util.function.IntConsumer apply =
         position -> {
-          if (position < 0 || position >= 8) return;
-          String icon = CollectionIcons.IDS[start + position];
+          if (position < 0 || position >= group.icons.length) return;
+          String icon = group.icons[position].id;
           if (app.setCollectionIcon(uri, icon)) {
-            app.collectionPrefs.edit().putInt("iconSet", iconSet).apply();
+            app.collectionPrefs.edit().putString("iconGroup", group.id).apply();
             if (dialog != null) dialog.dismiss();
             toast("Collection icon updated");
           } else toast("Could not save collection icon");
@@ -1041,7 +1040,8 @@ public final class ReaderUi {
           }
           if (key == KeyEvent.KEYCODE_BUTTON_L1 || key == KeyEvent.KEYCODE_BUTTON_R1) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-              iconSet = (iconSet + (key == KeyEvent.KEYCODE_BUTTON_R1 ? 1 : 3)) % 4;
+              int step = key == KeyEvent.KEYCODE_BUTTON_R1 ? 1 : -1;
+              iconSet = Math.floorMod(iconSet + step, CollectionIcons.SETS.length);
               iconPicker(uri, title);
             }
             return true;
@@ -1070,12 +1070,10 @@ public final class ReaderUi {
     grid.post(
         () -> {
           if (dialog == picker) {
+            View tab = tabs.getChildAt(iconSet);
+            tabScroll.scrollTo(tab.getLeft() - (tabScroll.getWidth() - tab.getWidth()) / 2, 0);
             grid.requestFocusFromTouch();
-            grid.setSelection(
-                chosen.equals(CollectionIcons.IDS[CollectionIcons.index(chosen)])
-                        && CollectionIcons.index(chosen) / 8 == iconSet
-                    ? CollectionIcons.index(chosen) % 8
-                    : 0);
+            grid.setSelection(Math.max(0, group.indexOf(chosen)));
           }
         });
   }

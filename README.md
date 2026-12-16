@@ -41,8 +41,9 @@ Uses both displays through standard Android APIs, with no launcher dependency.
 
 **Library and controls**
 
-- A chosen Android folder and its collections, book covers, excerpts and themed
-  collection icons.
+- A chosen Android folder and its collections, book covers, excerpts and 81
+  theme-colored collection icons. Select a collection and press **Y** to browse
+  ten themes by swipe or **L1/R1**. A missing icon displays as Folder.
 - Create collections/documents; move files or collections, including back to
   the root. Moves retain reading data; deletion asks for confirmation.
 - Import supported files from other locations into the current collection.

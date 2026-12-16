@@ -295,7 +295,7 @@ public final class ReaderApp extends Application {
   }
 
   public String collectionIcon(String uri) {
-    return CollectionIcons.valid(collectionPrefs.getString("icon." + Library.id(uri), "folder"));
+    return CollectionIcons.valid(collectionPrefs.getString("icon." + Library.id(uri), null));
   }
 
   public boolean setCollectionIcon(String uri, String icon) {

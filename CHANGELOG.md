@@ -8,6 +8,8 @@
   the mode from either reader menu or Preferences.
 - Pinch to zoom and drag to pan comic pages on either display. Releasing a page
   below its fitted size animates it back to the center.
+- 49 new collection icons and redrawn artwork for the 32 existing choices.
+  The picker groups all 81 by theme and uses Folder for retired icons.
 
 ### Fixed
 
