@@ -10,6 +10,8 @@
   below its fitted size animates it back to the center.
 - 49 new collection icons and redrawn artwork for the 32 existing choices.
   The picker groups all 81 by theme and uses Folder for retired icons.
+- Sort the library by file name, last opened, last modified or file type. The
+  selected document and sort preference are retained when browsing collections.
 
 ### Fixed
 

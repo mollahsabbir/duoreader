@@ -331,6 +331,7 @@ public final class ReaderUi {
     heading.setLetterSpacing(.09f);
     heading.setPadding(dp(3), dp(builtCompact ? 4 : 10), 0, dp(builtCompact ? 4 : 8));
     head.addView(heading, new LinearLayout.LayoutParams(0, dp(builtCompact ? 38 : 44), 1));
+    head.addView(button("Sort", this::sortLibrary), new LinearLayout.LayoutParams(dp(55), dp(36)));
     collectionButton = button("Icon", this::collectionIcon);
     collectionButton.setContentDescription("Change collection icon");
     head.addView(collectionButton, new LinearLayout.LayoutParams(dp(65), dp(36)));
@@ -885,6 +886,20 @@ public final class ReaderUi {
     showDialog(title, body);
   }
 
+  void sortLibrary() {
+    LinearLayout choices = column();
+    for (LibrarySort order : LibrarySort.values()) {
+      option(choices, order.label, () -> {
+        dialog.dismiss();
+        app.setLibrarySort(order);
+      });
+      Button choice = (Button) choices.getChildAt(choices.getChildCount() - 1);
+      choice.setSelected(order == app.librarySort);
+      if (choice.isSelected()) choice.setText("✓  " + order.label);
+    }
+    showDialog("Sort books & collections", choices);
+  }
+
   public void collectionIcon() {
     if (app.selected == null || !app.selected.folder || app.loadingFolder) {
       toast("Select a collection to change its icon");
@@ -1092,7 +1107,8 @@ public final class ReaderUi {
             "Close app",
             "Manage selected item",
             "Create collection or document",
-            "Import files…"
+            "Import files…",
+            "Sort books & collections"
           },
           i -> {
             switch (i) {
@@ -1125,6 +1141,9 @@ public final class ReaderUi {
                 break;
               case 9:
                 if (app.bottom != null) app.bottom.importFiles();
+                break;
+              case 10:
+                sortLibrary();
             }
           });
       return;

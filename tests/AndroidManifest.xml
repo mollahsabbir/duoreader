@@ -24,6 +24,7 @@
     <instrumentation android:name="io.duoreader.CurlTests" android:targetPackage="io.duoreader" android:functionalTest="true" />
     <instrumentation android:name="io.duoreader.ResumeProbe" android:targetPackage="io.duoreader" android:functionalTest="true" />
     <instrumentation android:name="io.duoreader.LibraryTests" android:targetPackage="io.duoreader" android:functionalTest="true" />
+    <instrumentation android:name="io.duoreader.LibrarySortTests" android:targetPackage="io.duoreader" android:functionalTest="true" />
     <instrumentation android:name="io.duoreader.TouchNavigationTests" android:targetPackage="io.duoreader" android:functionalTest="true" />
     <instrumentation android:name="io.duoreader.RobustnessTests" android:targetPackage="io.duoreader" android:functionalTest="true" />
     <instrumentation android:name="io.duoreader.OrientationProbe" android:targetPackage="io.duoreader" android:functionalTest="true" />

@@ -47,6 +47,7 @@ public final class ReaderApp extends Application {
   public android.content.SharedPreferences browserPrefs, collectionPrefs;
   public ReadingBindings bindings;
   public BookStateStore stateStore;
+  LibrarySort librarySort = LibrarySort.NAME;
   public MainActivity top;
   public ControlsActivity bottom;
   public ReaderUi controls;
@@ -124,6 +125,7 @@ public final class ReaderApp extends Application {
     bindings = new ReadingBindings(prefs);
     stateStore = new BookStateStore(prefs);
     browserPrefs = getSharedPreferences("browser", MODE_PRIVATE);
+    librarySort = LibrarySort.stored(browserPrefs.getString("sort", ""));
     collectionPrefs = getSharedPreferences("collections", MODE_PRIVATE);
     theme = prefs.getInt("theme", 2);
     paper = prefs.getInt("paper", 1);
@@ -147,6 +149,7 @@ public final class ReaderApp extends Application {
     typography.refresh();
     worker.execute(
         () -> {
+          stateStore.migrateLastOpened();
           try {
             LibraryImporter.recover(this);
           } catch (Exception error) {
@@ -263,6 +266,7 @@ public final class ReaderApp extends Application {
 
   public void requestPreview(Library.Entry entry) {
     int generation = ++previewGeneration;
+    LibrarySort order = librarySort;
     TaskExecutors.cancel(previewTask, previews);
     String key = entry.uri + ":" + entry.modified + ":" + entry.size;
     selectedPreview = previewCache.get(key);
@@ -271,7 +275,7 @@ public final class ReaderApp extends Application {
     previewTask =
         previews.submit(
             () -> {
-              Library.Preview result = Library.preview(this, entry);
+              Library.Preview result = Library.preview(this, entry, order);
               main.post(
                   () -> {
                     if (generation != previewGeneration) return;
@@ -308,6 +312,13 @@ public final class ReaderApp extends Application {
     return saved;
   }
 
+  void setLibrarySort(LibrarySort order) {
+    if (librarySort == order) return;
+    librarySort = order;
+    browserPrefs.edit().putString("sort", order.name()).apply();
+    loadFolder(folder);
+  }
+
   public void loadFolder(String target) {
     if (target == null) return;
     if (folder != null && selected != null) selectEntry(selected);
@@ -323,6 +334,7 @@ public final class ReaderApp extends Application {
     previewCache.clear();
     status = "Reading folder…";
     int generation = ++folderGeneration;
+    LibrarySort order = librarySort;
     saveBrowser();
     if (folderCancellation != null) folderCancellation.cancel();
     TaskExecutors.cancel(folderTask, folderWorker);
@@ -334,7 +346,7 @@ public final class ReaderApp extends Application {
               ArrayList<Library.Entry> found;
               String message = "";
               try {
-                found = Library.list(this, target, cancellation);
+                found = Library.list(this, target, cancellation, order);
               } catch (Exception e) {
                 found = new ArrayList<>();
                 message = "Folder unavailable. Choose it again in Preferences. " + e.getMessage();
@@ -422,6 +434,7 @@ public final class ReaderApp extends Application {
     status = "Opening " + entry.title + "…";
     int generation = ++openGeneration;
     final Library.Entry opened = new Library.Entry(entry.uri, entry.name, false);
+    opened.lastOpened = System.currentTimeMillis();
     opened.modified = entry.modified;
     opened.size = entry.size;
     opened.cover = entry.cover;
@@ -732,6 +745,8 @@ public final class ReaderApp extends Application {
   }
 
   public void library() {
+    boolean refreshOrder = !mode.equals("library")
+        && (librarySort == LibrarySort.OPENED || librarySort == LibrarySort.MODIFIED);
     endSelections();
     turns.cancel();
     comics.suspend();
@@ -739,6 +754,11 @@ public final class ReaderApp extends Application {
     restoring = false;
     cancelOpen();
     mode = "library";
+    if (refreshOrder && folder != null) {
+      save();
+      loadFolder(folder);
+      return;
+    }
     Library.Entry target = null;
     if (selected != null)
       for (Library.Entry entry : entries)
@@ -794,6 +814,7 @@ public final class ReaderApp extends Application {
   }
 
   public void resume() {
+    if (current != null && mode.equals("library")) current.lastOpened = System.currentTimeMillis();
     if (comics.active()) {
       mode = "comic";
       save();
@@ -864,6 +885,7 @@ public final class ReaderApp extends Application {
           .putString("lastName", current.name)
           .putLong("lastModified", current.modified)
           .putLong("lastSize", current.size)
+          .putLong(bookKey() + "lastOpened", current.lastOpened)
           .putString(bookKey() + "title", current.title)
           .putInt(bookKey() + "chapter", position.chapter)
           .putInt(bookKey() + "offset", position.offset)

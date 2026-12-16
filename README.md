@@ -41,6 +41,8 @@ Uses both displays through standard Android APIs, with no launcher dependency.
 
 **Library and controls**
 
+- Tap **Sort** for file name in either direction, recently opened, recently
+  modified or file type. Collections stay first. The choice applies throughout the library.
 - A chosen Android folder and its collections, book covers, excerpts and 81
   theme-colored collection icons. Select a collection and press **Y** to browse
   ten themes by swipe or **L1/R1**. A missing icon displays as Folder.
