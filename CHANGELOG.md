@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.7.2] — 2026-12-17
+
+### Fixed
+
+- The larger screen now shows pure black borders around EPUB and comic pages
+  when **Match screens** is on. This works in all four orientations.
+
 ## [0.7.1] — 2026-12-15
 
 ### Added
@@ -80,7 +87,8 @@
   matched page areas, page curls, search, bookmarks, highlights, notes,
   English dictionary and configurable button controls.
 
-[Unreleased]: https://github.com/mollahsabbir/duoreader/compare/v0.7.1...develop
+[Unreleased]: https://github.com/mollahsabbir/duoreader/compare/v0.7.2...develop
+[0.7.2]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.2
 [0.7.1]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.1
 [0.7.0]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.0
 [0.6.1]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.6.1
