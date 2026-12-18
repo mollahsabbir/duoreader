@@ -420,6 +420,15 @@ public final class DeviceTests extends Instrumentation {
                   && app.top.paper.getWidth() < fullWidth
                   && app.top.paper.getTop() == 0
                   && app.top.paper.getLeft() > 0));
+      Bitmap matched = pageImage(app.top.pageHost);
+      try {
+        check(
+            "Both borders of the matched upper page are pure black",
+            matched.getPixel(0, 0) == Color.BLACK
+                && matched.getPixel(matched.getWidth() - 1, matched.getHeight() - 1) == Color.BLACK);
+      } finally {
+        matched.recycle();
+      }
       check(
           "Matching screen sizes preserves the exact reading position",
           app.position.equals(saved) && app.topPage.next.equals(app.bottomPage.start));
@@ -512,7 +521,7 @@ public final class DeviceTests extends Instrumentation {
         });
   }
 
-  Bitmap pageImage(PaperView page) {
+  Bitmap pageImage(View page) {
     AtomicReference<Bitmap> result = new AtomicReference<>();
     ui(
         () -> {

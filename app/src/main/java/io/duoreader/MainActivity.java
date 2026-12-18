@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.util.DisplayMetrics;
@@ -125,7 +126,7 @@ public final class MainActivity extends Activity {
     pageHost.setBackgroundColor(
         !(app.mode.equals("reading") || app.mode.equals("comic"))
             ? app.libraryTheme().shell
-            : app.matchScreens ? 0xff111514 : app.pageColor());
+            : app.matchScreens ? Color.BLACK : app.pageColor());
   }
 
   public boolean isForeground() {
