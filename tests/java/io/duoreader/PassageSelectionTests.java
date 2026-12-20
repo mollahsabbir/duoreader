@@ -327,6 +327,9 @@ public final class PassageSelectionTests extends FeatureTest {
       check(
           "Larger-page Define opens the smaller-screen dictionary and clears selection",
           !upper.selectionActive && find(app.controls.dialogSurface, "English dictionary") != null);
+      // The result replaces the lookup window. Its views are laid out before Android finishes
+      // animating that window into its final screen coordinates.
+      getUiAutomation().waitForIdle(300, 4000);
       tap(app.controls.dialogSurface, "Back", app.bottom.getDisplay().getDisplayId());
       until(() -> app.controls.dialog == null, "dictionary dismissed");
       hold(upper, 30);
