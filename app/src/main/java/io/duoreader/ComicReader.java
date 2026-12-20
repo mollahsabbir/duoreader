@@ -57,7 +57,9 @@ public final class ComicReader {
   }
 
   int progress() {
-    return archive == null ? 0 : Math.round(100f * index / Math.max(1, archive.names.size() - 1));
+    if (archive == null) return 0;
+    int count = archive.names.size();
+    return index + 2 >= count ? 100 : Math.min(99, Math.round(100f * index / (count - 1)));
   }
 
   Future<?> open(Library.Entry opened, int openGeneration) {

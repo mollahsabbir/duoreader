@@ -446,11 +446,6 @@ public final class ReaderUi {
     controlsOverlay.addView(actions);
     root.addView(controlsOverlay, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
     buildQuickAppearance();
-    View bookmark = new View(activity);
-    bookmark.setContentDescription("Bookmark this page");
-    bookmark.setOnClickListener(v -> app.bookmarkSmallPage());
-    root.addView(
-        bookmark, new FrameLayout.LayoutParams(dp(43), dp(42), Gravity.TOP | Gravity.RIGHT));
     styleOverlay();
     paper.requestFocus();
     showControls();
@@ -460,7 +455,6 @@ public final class ReaderUi {
     appearanceOverlay = column();
     appearanceOverlay.setPadding(dp(5), dp(5), dp(5), dp(14));
     LinearLayout navigation = row();
-    navigation.setPadding(0, 0, dp(43), 0);
     addWeighted(navigation, readerButton("Library", app::library));
     alignmentButtons.clear();
     String[] alignments = {"Left", "Justify", "Right"};
@@ -480,7 +474,6 @@ public final class ReaderUi {
     }
     appearanceOverlay.addView(navigation);
     LinearLayout fonts = row();
-    fonts.setPadding(0, 0, dp(43), 0);
     fontQuick = readerButton("", this::fontPicker);
     addWeighted(fonts, fontQuick);
     addWeighted(
@@ -587,7 +580,10 @@ public final class ReaderUi {
       sizeQuick.setText(fontSizeLabel());
       spacingQuick.setText("Spacing " + String.format(Locale.ROOT, "%.1f", app.spacing));
       marginQuick.setText("Margins " + app.margin);
-      matchQuick.setText("Match " + (app.matchScreens ? "On" : "Off"));
+      matchQuick.setText(app.matchScreens ? "Use full screen" : "Match page sizes");
+      matchQuick.setContentDescription(app.matchScreens
+          ? "Use the full larger screen" : "Match the larger page to the smaller screen");
+      matchQuick.setSelected(app.matchScreens);
       for (int i = 0; i < alignmentButtons.size(); i++) {
         Button align = alignmentButtons.get(i);
         align.setCompoundDrawables(
@@ -615,6 +611,7 @@ public final class ReaderUi {
     if (controlsOverlay == null || dialog != null || app.turns.active) return;
     app.endSelections();
     controlsVisible = true;
+    paper.invalidate();
     for (View v : new View[] {controlsOverlay, appearanceOverlay})
       if (v != null) {
         v.animate().cancel();
@@ -628,6 +625,7 @@ public final class ReaderUi {
   public void hideControls() {
     app.main.removeCallbacks(autoHide);
     controlsVisible = false;
+    if (paper != null) paper.invalidate();
     controlsFocus = false;
     for (View v : new View[] {controlsOverlay, appearanceOverlay})
       if (v != null) {
@@ -1276,6 +1274,9 @@ public final class ReaderUi {
       case BOOKMARK:
         app.bookmarkSmallPage();
         break;
+      case FIRST_BOOKMARK:
+        app.bookmark();
+        break;
       case CONTENTS:
         contents();
         break;
@@ -1536,7 +1537,7 @@ public final class ReaderUi {
     if (app.marks.length() == 0) {
       message(
           "Bookmarks & notes",
-          "No saved passages yet. Tap the smaller screen’s upper-right corner to bookmark its page."
+          "No saved passages yet. Tap the outer top corner of either page to bookmark it."
               + " Hold a word to highlight text or add a note.");
       return;
     }
@@ -1837,7 +1838,8 @@ public final class ReaderUi {
             + "Tap to show or hide translucent controls. Font, page colors, spacing and margins are"
             + " at the top; Contents, Search and Menu are at the bottom. They fade away without"
             + " resizing the text.\n\n"
-            + "Tap the smaller page’s upper-right corner to bookmark it. Drag to hold and curl a"
+            + "Tap the upper left of the first page or upper right of the second to bookmark it."
+            + " Drag to hold and curl a"
             + " page; angle and finish speed follow your gesture. Flick to turn quickly. Pull back"
             + " to cancel.\n\n"
             + "TEXT, NOTES & DICTIONARY\n"

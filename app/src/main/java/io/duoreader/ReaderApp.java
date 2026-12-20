@@ -77,7 +77,7 @@ public final class ReaderApp extends Application {
   public static final String[] THEMES = {"Black", "16Bit", "GC", "Ice Blue", "Clear Purple"};
   public static final String[] FONTS = {"Literary serif", "Clean sans", "Monospace"};
   public static final String[] PAPER_NAMES = {"Light", "Warm paper", "Night"};
-  public static final int[] PAPER_COLORS = {0xfffbfaf5, 0xfff4edda, 0xff181b1b};
+  public static final int[] PAPER_COLORS = {0xfffbfaf5, 0xfff4edda, Color.BLACK};
   public static final int[] PAPER_INKS = {0xff2f342d, 0xff2f342d, 0xffdadacf};
   public static final int[] HIGHLIGHT_COLORS = {0xffefd374, 0xffa7d59b, 0xff9dcee5, 0xffefb0c8};
   public static final String[] HIGHLIGHT_NAMES = {"Yellow", "Green", "Blue", "Pink"};
@@ -103,6 +103,8 @@ public final class ReaderApp extends Application {
 
   public static final class Page {
     public Location start, next;
+    int percent;
+    boolean last;
     public StaticLayout layout;
     public String chapterTitle;
     public CharSequence text;
@@ -860,27 +862,13 @@ public final class ReaderApp extends Application {
   }
 
   public int progressPercent() {
-    return progressPercent(position);
+    if (comics.active()) return comics.progress();
+    return book == null ? 0 : spreadPercent(topPage, bottomPage);
   }
 
-  public int progressPercent(Location location) {
-    if (comics.active()) return comics.progress();
-    if (book == null) return 0;
-    float fraction = 0;
-    try {
-      fraction =
-          location.offset
-              / (float)
-                  Math.max(
-                      1,
-                      book.text(
-                              location.chapter,
-                              topWidth,
-                              Math.max(60, Math.min(topHeight, bottomHeight) - 20))
-                          .length());
-    } catch (Exception ignored) {
-    }
-    return Math.min(100, Math.round(100 * (location.chapter + fraction) / book.chapters.size()));
+  static int spreadPercent(Page first, Page second) {
+    if (first == null) return 0;
+    return first.last || second != null && second.last ? 100 : first.percent;
   }
 
   public void save() {

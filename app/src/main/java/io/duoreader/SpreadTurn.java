@@ -36,7 +36,7 @@ public final class SpreadTurn {
       direction = dir;
       active = true;
       interactive = finger;
-      int percent = app.progressPercent(target);
+      int percent = ReaderApp.spreadPercent(first, second);
       originY = finger ? .5f : .92f;
       tilt = 0;
       if (upper != null) upper.prepareTurn(first, percent, app.bookmarkedAt(first.start), dir);

@@ -81,6 +81,13 @@ public final class ReaderInput {
       float x = event.getAxisValue(MotionEvent.AXIS_HAT_X),
           y = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
       if (Math.abs(x) < .5f && Math.abs(y) < .5f) {
+        // Consume the stick here, before Android can synthesize D-pad font shortcuts.
+        // Physical D-pad hats above and focused menu navigation still work.
+        if (app.mode.equals("reading") && app.controls != null
+            && !app.controls.controlsFocus && app.controls.dialog == null) {
+          cancel();
+          return true;
+        }
         x = event.getAxisValue(MotionEvent.AXIS_X);
         y = event.getAxisValue(MotionEvent.AXIS_Y);
       }
