@@ -2,6 +2,45 @@
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-20
+
+### Added
+
+- Take your progress, bookmarks, highlights and notes with you by copying each
+  book's `.duoreader` file alongside it. Comics keep their page number and text
+  files keep their cursor position. Each collection stores its icon in
+  `folder.duoreader`.
+- Long-press a library item or choose **Menu → Manage selected item** to rename,
+  move or delete it, or to change a collection's icon. Renaming a book keeps
+  its file extension and reading data.
+- With EPUB controls hidden, tap the first page's top-left corner or the second
+  page's top-right corner to bookmark that page.
+
+### Changed
+
+- The library reloads when you return and watches the open folder for changes.
+  It also checks every ten seconds in case the folder provider skips a notification.
+- Search, notes and the editor use a staggered QWERTY keyboard with a wide space
+  bar, one-shot Shift and a symbols layout.
+- Reader menus group related controls and mark the **Library** exit in red.
+  **Match page sizes** and **Use full screen** describe what tapping will do.
+  **Resume** and **Sort** have new icons, and the library preview has more room.
+- Night mode uses a pure black background for OLED screens.
+
+### Fixed
+
+- Moving the left stick while reading no longer changes the text size. The D-pad
+  size controls still work.
+- EPUBs and comics show 100% when the last page appears on either screen.
+
+### Upgrading
+
+Install over your current version to keep your settings and library. Duo Reader
+automatically saves existing reading data beside books in writable folders.
+Anyone with access to those plain-text files can read your notes and quotations.
+If a folder is read-only, changes stay on the device. Unsaved drafts and app
+settings also stay on the device.
+
 ## [0.7.2] — 2026-12-17
 
 ### Fixed
@@ -87,7 +126,8 @@
   matched page areas, page curls, search, bookmarks, highlights, notes,
   English dictionary and configurable button controls.
 
-[Unreleased]: https://github.com/mollahsabbir/duoreader/compare/v0.7.2...develop
+[Unreleased]: https://github.com/mollahsabbir/duoreader/compare/v0.8.0...develop
+[0.8.0]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.8.0
 [0.7.2]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.2
 [0.7.1]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.1
 [0.7.0]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.0
