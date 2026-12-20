@@ -267,7 +267,7 @@ public final class TextEditor {
     body.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
     LinearLayout navigation = ui.row();
     ui.addWeighted(navigation, ui.libraryExit());
-    ui.addWeighted(navigation, ui.button("Save", this::saveFile));
+    ui.addWeighted(navigation, ui.toolButton("Save", this::saveFile));
     if (DocumentFormat.of(app.current.name) == DocumentFormat.MARKDOWN)
       ui.addWeighted(
           navigation,
@@ -277,7 +277,7 @@ public final class TextEditor {
                 preview = !preview;
                 applyPreview();
               }));
-    ui.addWeighted(navigation, ui.button("Menu", this::menu));
+    ui.addWeighted(navigation, ui.toolButton("Menu", this::menu));
     body.addView(navigation);
     LinearLayout status = ui.row();
     statusView = ui.text("", 12, ui.muted());

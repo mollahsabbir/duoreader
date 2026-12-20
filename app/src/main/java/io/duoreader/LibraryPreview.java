@@ -69,13 +69,11 @@ public final class LibraryPreview {
     icon("folder", 20, 12, 20);
     text(app.folderTrail(), 48, 11, w - 68, 16, t.ink, 1, false);
     text(app.libraryStatus() + "   ·   " + app.librarySort.label, 21, 38, w - 42, 12, t.muted, 1, false);
-    rect(14, 61, w - 28, h - 107, t.surface);
+    rect(14, 61, w - 28, h - 75, t.surface);
     c.save();
-    c.clipRect(15, 63, w - 15, h - 47);
+    c.clipRect(15, 63, w - 15, h - 15);
     contents();
     c.restore();
-    text("↑↓ Browse    → Open    ← Parent", 21, h - 39, w - 42, 12, t.ink, 1, false);
-    text("A Open    B Back    X Menu    Y Icon    R1 Sort", 21, h - 20, w - 42, 11, t.muted, 1, false);
   }
 
   private void contents() {
@@ -142,7 +140,7 @@ public final class LibraryPreview {
                   false)
               + 24;
       y += text("IN THIS COLLECTION", x, y, width, 10, t.accent, 1, false) + 15;
-      int rows = Math.min(8, Math.max(0, (int) ((h - 105 - y) / 43))),
+      int rows = Math.min(9, Math.max(0, (int) ((h - 73 - y) / 43))),
           shown = Math.min(rows, p.children.size());
       for (int i = 0; i < shown; i++) {
         Library.Entry child = p.children.get(i);
@@ -229,7 +227,7 @@ public final class LibraryPreview {
           app.previewLoading || p == null
               ? "Preparing a preview…"
               : !p.error.isEmpty() ? p.error : p.text;
-      int lines = Math.min(9, Math.max(1, (int) ((h - 82 - y) / 20)));
+      int lines = Math.min(11, Math.max(1, (int) ((h - 50 - y) / 20)));
       text(excerpt, x, y, width, 14, t.muted, lines, false);
     }
   }

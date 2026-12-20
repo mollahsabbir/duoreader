@@ -173,7 +173,7 @@ public final class ReaderUi {
     int red = Color.luminance(backgroundColor) < .2 ? 0xffffa2a2 : 0xff982c37;
     button.setTextColor(red);
     button.setCompoundDrawables(ReaderIcons.icon(symbol, red, dp(17)), null, null, null);
-    button.setCompoundDrawablePadding(dp(3));
+    button.setCompoundDrawablePadding(dp("power".equals(symbol) ? 9 : 3));
     StateListDrawable background = new StateListDrawable();
     int normal = blend(backgroundColor, red, .07f), active = blend(backgroundColor, red, .18f);
     background.addState(new int[] {android.R.attr.state_pressed}, shape(active, red, 2));
@@ -492,6 +492,7 @@ public final class ReaderUi {
                 scheduleHide();
               });
       align.setContentDescription(alignments[i] + " alignment");
+      align.setPadding(0, dp(12), 0, 0);
       alignmentButtons.add(align);
       addWeighted(navigation, align);
     }
@@ -582,11 +583,9 @@ public final class ReaderUi {
   void styleOverlay() {
     if (controlsOverlay == null) return;
     int bg = app.pageColor();
-    GradientDrawable fade =
-        new GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[] {translucent(bg, 0), translucent(bg, 75), translucent(bg, 135)});
-    controlsOverlay.setBackground(fade);
+    controlsOverlay.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[] {translucent(bg, 0), translucent(bg, 220), translucent(bg, 230),
+            translucent(bg, 240), translucent(bg, 240), translucent(bg, 240)}));
     readingStatus.setTextColor(app.paper == 2 ? 0xff9a9e94 : 0xff74796f);
     for (Button b : overlayButtons) {
       b.setTextColor(app.ink());
@@ -597,14 +596,15 @@ public final class ReaderUi {
       }
       b.setBackground(
           controlBackground(
-              translucent(bg, 155), translucent(bg, 210), translucent(accent(), 100)));
+              translucent(bg, 230), translucent(bg, 248), translucent(accent(), 145)));
     }
     if (appearanceOverlay != null) {
       styleExit(libraryQuick, "back", bg);
       appearanceOverlay.setBackground(
           new GradientDrawable(
               GradientDrawable.Orientation.TOP_BOTTOM,
-              new int[] {translucent(bg, 150), translucent(bg, 90), translucent(bg, 0)}));
+              new int[] {translucent(bg, 235), translucent(bg, 235), translucent(bg, 235),
+                  translucent(bg, 235), translucent(bg, 210), translucent(bg, 0)}));
       fontQuick.setText(new String[] {"Serif", "Sans", "Mono"}[app.font]);
       fontQuick.setTypeface(app.typeface());
       sizeQuick.setText(fontSizeLabel());
@@ -640,6 +640,7 @@ public final class ReaderUi {
   public void showControls() {
     if (controlsOverlay == null || dialog != null || app.turns.active) return;
     app.endSelections();
+    feedback.dismiss();
     controlsVisible = true;
     paper.invalidate();
     for (View v : new View[] {controlsOverlay, appearanceOverlay})
@@ -789,6 +790,14 @@ public final class ReaderUi {
   void actionIcon(Button button, String kind) {
     button.setCompoundDrawables(ReaderIcons.icon(kind, accent(), dp(19)), null, null, null);
     button.setCompoundDrawablePadding(dp(9));
+  }
+
+  Button toolButton(String label, Runnable action) {
+    Button b = button(label, action);
+    b.setPadding(dp(5), dp(1), dp(5), dp(1));
+    b.setCompoundDrawables(ReaderIcons.icon(ReaderIcons.action(label), ink(), dp(17)), null, null, null);
+    b.setCompoundDrawablePadding(dp(3));
+    return b;
   }
 
   LinearLayout actionGrid(LinearLayout actions) {
