@@ -49,6 +49,7 @@ $suites = @(
     @('NoteTests','NoteTests.json'), @('EditorTests','EditorTests.json'), @('EditorSelectionTests','EditorSelectionTests.json'),
     @('PassageSelectionTests','PassageSelectionTests.json'),
     @('StorageTests','StorageTests.json'), @('LibraryManagementTests','LibraryManagementTests.json'),
+    @('MetadataTests','MetadataTests.json'),
     @('ComicTests','ComicTests.json'), @('ComicZoomTests','ComicZoomTests.json'),
     @('StackedReadingTests','StackedReadingTests.json'),
     @('ImportTests','ImportTests.json'), @('CurlTests','CurlTests.json')

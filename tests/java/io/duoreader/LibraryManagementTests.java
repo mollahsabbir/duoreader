@@ -127,6 +127,9 @@ public final class LibraryManagementTests extends FeatureTest {
       check(
           "Closing during a move preserves the new resume location",
           app.prefs.getString("lastUri", "").equals(movedUri));
+      check("Moving the document also moves its metadata",
+          new File(fixtures, "Collection/Created.duoreader").isFile()
+              && !new File(fixtures, "Created.duoreader").exists());
       getTargetContext()
           .startActivity(
               new android.content.Intent(getTargetContext(), MainActivity.class)
@@ -161,6 +164,15 @@ public final class LibraryManagementTests extends FeatureTest {
           app.mode.equals("library") && find(app.controls.dialogSurface, "Rename…") != null);
       rename("Journal");
       check("Rename keeps the file type", new File(fixtures, "Journal.md").isFile());
+      Library.Entry renamed = entry("Journal.md");
+      renamed.title = "Original embedded title";
+      check("An embedded title cannot hide the new library name",
+          app.displayTitle(renamed).equals("Journal"));
+      app.metadata.awaitWrites();
+      check("Rename updates the sidecar filename and its book name",
+          !new File(fixtures, "Markdown.duoreader").exists()
+              && "Journal.md".equals(new MetadataFiles(app, app.folder)
+                  .read("Journal.duoreader", "book").getString("file")));
       create("New collection", "Fiction");
       ui(() -> app.setCollectionIcon(entry("Fiction").uri, "rocket"));
       longPress("Fiction");

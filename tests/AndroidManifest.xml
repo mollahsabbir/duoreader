@@ -15,6 +15,7 @@
     <instrumentation android:name="io.duoreader.EditorSelectionTests" android:targetPackage="io.duoreader" android:functionalTest="true" />
     <instrumentation android:name="io.duoreader.PassageSelectionTests" android:targetPackage="io.duoreader" android:functionalTest="true" />
     <instrumentation android:name="io.duoreader.StorageTests" android:targetPackage="io.duoreader" android:functionalTest="true" />
+    <instrumentation android:name="io.duoreader.MetadataTests" android:targetPackage="io.duoreader" android:functionalTest="true" />
     <instrumentation android:name="io.duoreader.LibraryManagementTests" android:targetPackage="io.duoreader" android:functionalTest="true" />
     <instrumentation android:name="io.duoreader.ComicTests" android:targetPackage="io.duoreader" android:functionalTest="true" />
     <instrumentation android:name="io.duoreader.ComicZoomTests" android:targetPackage="io.duoreader" android:functionalTest="true" />

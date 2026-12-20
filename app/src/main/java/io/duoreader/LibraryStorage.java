@@ -34,7 +34,7 @@ final class LibraryStorage {
     return file;
   }
 
-  private Uri document(String uri) {
+  Uri document(String uri) {
     Uri source = Uri.parse(uri);
     return DocumentsContract.buildDocumentUriUsingTree(
         source,
@@ -57,7 +57,7 @@ final class LibraryStorage {
       throw new IOException("This document is outside the current library grant");
   }
 
-  private void require(String uri, int flag, String action) throws IOException {
+  void require(String uri, int flag, String action) throws IOException {
     if (local(uri)) {
       File file = checked(uri, true);
       if (!(file.isDirectory() ? file : file.getParentFile()).canWrite())

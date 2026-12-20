@@ -70,7 +70,7 @@ final class BookListAdapter extends BaseAdapter {
     ui.app.requestCover(entry);
     holder.root.setTag(entry);
     holder.root.setActivated(ui.app.selected != null && ui.app.selected.uri.equals(entry.uri));
-    holder.title.setText(entry.title);
+    holder.title.setText(ui.app.displayTitle(entry));
     holder.author.setText(
         entry.folder
             ? "Collection"

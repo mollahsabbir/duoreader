@@ -67,6 +67,7 @@ public final class ComicReader {
         () -> {
           ComicArchive candidate = null;
           try {
+            app.metadata.restore(opened);
             File file =
                 EpubCache.resolve(
                     app,
@@ -103,6 +104,7 @@ public final class ComicReader {
                               result.names.size() - 1,
                               app.prefs.getInt(app.key(opened.uri) + "comicPage", 0)));
                   app.current = opened;
+                  app.position = new ReaderApp.Location(0, 0);
                   app.selected = opened;
                   app.mode = "comic";
                   app.busy = false;

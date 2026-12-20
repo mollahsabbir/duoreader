@@ -67,6 +67,7 @@ public final class TextEditor {
           try {
             TextDocument loaded = TextDocument.load(app, entry.uri);
             String content = loaded.text;
+            app.metadata.restore(entry);
             int caret = app.prefs.getInt(app.key(entry.uri) + "offset", 0);
             boolean recovered = false;
             File draft = draft(entry.uri);

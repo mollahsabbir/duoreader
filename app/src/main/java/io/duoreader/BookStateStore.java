@@ -70,8 +70,10 @@ public final class BookStateStore {
     if (oldUri.equals(newUri)) return;
     String oldKey = key(oldUri), newKey = key(newUri);
     SharedPreferences.Editor edit = preferences.edit().putString(newKey + "uri", newUri);
-    if (preferences.contains(oldKey + "lastOpened"))
-      edit.putLong(newKey + "lastOpened", lastOpened(oldUri));
+    edit.putBoolean(newKey + "useFilename", preferences.getBoolean(oldKey + "useFilename", false));
+    for (String field : new String[] {"lastOpened", "updated"})
+      if (preferences.contains(oldKey + field))
+        edit.putLong(newKey + field, preferences.getLong(oldKey + field, 0));
     for (String field : new String[] {"chapter", "offset", "percent", "comicPage"})
       if (preferences.contains(oldKey + field))
         edit.putInt(newKey + field, preferences.getInt(oldKey + field, 0));

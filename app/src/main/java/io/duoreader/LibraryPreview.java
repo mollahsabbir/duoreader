@@ -146,12 +146,12 @@ public final class LibraryPreview {
         Library.Entry child = p.children.get(i);
         rect(x, y, width, 36, i % 2 == 0 ? t.soft : t.surface);
         icon(child.folder ? app.collectionIcon(child.uri) : "book", x + 7, y + 6, 24);
-        text(child.title, x + 40, y + 9, width - 51, 13, t.ink, 1, false);
+        text(app.displayTitle(child), x + 40, y + 9, width - 51, 13, t.ink, 1, false);
         y += 43;
       }
       if (p.children.isEmpty())
         text(
-            "This collection is empty. Add EPUBs or subcollections to it, then refresh.",
+            "This collection is empty. Add books or subcollections to get started.",
             x,
             y,
             width,
@@ -190,7 +190,7 @@ public final class LibraryPreview {
         x = 40 + maxW;
         width = w - x - 31;
       } else y += bh + 16;
-      y += text(entry.title, x, y, width, 23, t.ink, 2, true) + 10;
+      y += text(app.displayTitle(entry), x, y, width, 23, t.ink, 2, true) + 10;
       y +=
           text(
                   entry.author.isEmpty() ? entry.name : entry.author + "  ·  " + entry.name,
