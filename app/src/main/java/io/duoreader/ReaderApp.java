@@ -34,6 +34,7 @@ public final class ReaderApp extends Application {
   public final ArrayList<Runnable> listeners = new ArrayList<>();
   public final SpreadTurn turns = new SpreadTurn(this);
   public final PairedTasks pairedTasks = new PairedTasks(this);
+  final LibraryWatch libraryWatch = new LibraryWatch(this);
   public final Paginator paginator = new Paginator(this);
   public final DisplayTypography typography = new DisplayTypography(this);
   public final TextEditor editor = new TextEditor(this);
@@ -221,6 +222,7 @@ public final class ReaderApp extends Application {
   }
 
   public void changed() {
+    libraryWatch.update();
     for (Runnable r : new ArrayList<>(listeners)) r.run();
   }
 
@@ -339,9 +341,9 @@ public final class ReaderApp extends Application {
     if (target == null) return;
     if (folder != null && selected != null) selectEntry(selected);
     libraryRepository.cancelRequests();
+    if (!target.equals(folder)) entries = new ArrayList<>();
     folder = target;
     loadingFolder = true;
-    entries = new ArrayList<>();
     selected = null;
     selectedPreview = null;
     previewLoading = false;
@@ -759,9 +761,6 @@ public final class ReaderApp extends Application {
   }
 
   public void library() {
-    boolean refreshOrder = !mode.equals("library")
-        && (librarySort == LibrarySort.OPENED || librarySort == LibrarySort.MODIFIED);
-    if (!mode.equals("library")) status = "";
     endSelections();
     turns.cancel();
     comics.suspend();
@@ -769,41 +768,9 @@ public final class ReaderApp extends Application {
     restoring = false;
     cancelOpen();
     mode = "library";
-    if (refreshOrder && folder != null) {
-      save();
-      loadFolder(folder);
-      return;
-    }
-    Library.Entry target = null;
-    if (selected != null)
-      for (Library.Entry entry : entries)
-        if (entry.uri.equals(selected.uri)) {
-          target = entry;
-          break;
-        }
-    if (target == null && !entries.isEmpty()) {
-      String saved = browserPrefs.getString("selected." + Library.id(folder), "");
-      int index =
-          Math.max(
-              0,
-              Math.min(entries.size() - 1, browserPrefs.getInt("index." + Library.id(folder), 0)));
-      target = entries.get(index);
-      for (Library.Entry entry : entries)
-        if (entry.uri.equals(saved)) {
-          target = entry;
-          break;
-        }
-    }
-    selected = null;
-    selectedPreview = null;
-    if (target != null) selectEntry(target);
-    else {
-      ++previewGeneration;
-      previewLoading = false;
-      TaskExecutors.cancel(previewTask, previews);
-    }
     save();
-    changed();
+    if (folder != null) loadFolder(folder);
+    else changed();
   }
 
   public void close() {
@@ -812,6 +779,7 @@ public final class ReaderApp extends Application {
     save();
     libraryRepository.cancelRequests();
     closing = true;
+    libraryWatch.update();
     cancelOpen();
     if (folderCancellation != null) folderCancellation.cancel();
     TaskExecutors.cancel(folderTask, folderWorker);

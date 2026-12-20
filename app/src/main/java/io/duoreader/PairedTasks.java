@@ -22,12 +22,14 @@ public final class PairedTasks {
 
   public void resumed(Activity activity) {
     resumed.add(activity);
+    app.libraryWatch.visible(true);
     if (leaving == activity) cancelPending();
     minimized = false;
   }
 
   public void paused(Activity activity) {
     resumed.remove(activity);
+    if (resumed.isEmpty()) app.libraryWatch.visible(false);
   }
 
   public void launchRequested() {
@@ -99,7 +101,7 @@ public final class PairedTasks {
   }
 
   public void destroyed(Activity activity) {
-    resumed.remove(activity);
+    paused(activity);
     if (leaving == activity) cancelPending();
     if (externalSource == activity) externalActivityReturned();
   }
