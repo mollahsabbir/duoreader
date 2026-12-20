@@ -15,6 +15,7 @@ public final class ReadingBindings {
     CONTROLS("controls", "Show reading controls", false),
     MENU("menu", "Reading menu", false),
     BOOKMARK("bookmark", "Toggle smaller-page bookmark", false),
+    FIRST_BOOKMARK("first_bookmark", "Toggle larger-page bookmark", false),
     CONTENTS("contents", "Contents", false),
     SEARCH("search", "Search book", false),
     NOTES("notes", "Bookmarks & notes", false),

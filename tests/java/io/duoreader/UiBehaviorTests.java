@@ -144,6 +144,14 @@ public final class UiBehaviorTests extends Instrumentation {
     check(
         "A feedback message does not intercept page taps",
         ui.controlsVisible && app.position.equals(anchor));
+    until(() -> ui.appearanceOverlay.getAlpha() > .99f, "quick appearance controls");
+    View navigation = ui.appearanceOverlay.getChildAt(0), fonts = ui.appearanceOverlay.getChildAt(1);
+    check("The first two rows fill the same area without a bookmark overlay",
+        navigation.getWidth() == fonts.getWidth() && navigation.getHeight() == fonts.getHeight()
+            && navigation.getPaddingRight() == 0 && fonts.getPaddingRight() == 0);
+    check("The match action describes the resulting page size",
+        ui.findButton(ui.appearanceOverlay, app.matchScreens ? "Use full screen" : "Match page sizes") != null);
+    ui(() -> capture(ui.root, "reader-quick"));
     ui(
         () -> {
           ui.readerMenu();

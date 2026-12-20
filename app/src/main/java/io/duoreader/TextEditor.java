@@ -67,6 +67,7 @@ public final class TextEditor {
           try {
             TextDocument loaded = TextDocument.load(app, entry.uri);
             String content = loaded.text;
+            app.metadata.restore(entry);
             int caret = app.prefs.getInt(app.key(entry.uri) + "offset", 0);
             boolean recovered = false;
             File draft = draft(entry.uri);
@@ -266,8 +267,8 @@ public final class TextEditor {
     LinearLayout body = ui.column();
     body.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
     LinearLayout navigation = ui.row();
-    ui.addWeighted(navigation, ui.button("Library", app::library));
-    ui.addWeighted(navigation, ui.button("Save", this::saveFile));
+    ui.addWeighted(navigation, ui.libraryExit());
+    ui.addWeighted(navigation, ui.toolButton("Save", this::saveFile));
     if (DocumentFormat.of(app.current.name) == DocumentFormat.MARKDOWN)
       ui.addWeighted(
           navigation,
@@ -277,7 +278,7 @@ public final class TextEditor {
                 preview = !preview;
                 applyPreview();
               }));
-    ui.addWeighted(navigation, ui.button("Menu", this::menu));
+    ui.addWeighted(navigation, ui.toolButton("Menu", this::menu));
     body.addView(navigation);
     LinearLayout status = ui.row();
     statusView = ui.text("", 12, ui.muted());

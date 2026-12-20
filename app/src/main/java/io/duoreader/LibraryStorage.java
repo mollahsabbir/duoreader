@@ -34,7 +34,7 @@ final class LibraryStorage {
     return file;
   }
 
-  private Uri document(String uri) {
+  Uri document(String uri) {
     Uri source = Uri.parse(uri);
     return DocumentsContract.buildDocumentUriUsingTree(
         source,
@@ -57,7 +57,7 @@ final class LibraryStorage {
       throw new IOException("This document is outside the current library grant");
   }
 
-  private void require(String uri, int flag, String action) throws IOException {
+  void require(String uri, int flag, String action) throws IOException {
     if (local(uri)) {
       File file = checked(uri, true);
       if (!(file.isDirectory() ? file : file.getParentFile()).canWrite())
@@ -200,6 +200,30 @@ final class LibraryStorage {
             "Could not delete "
                 + file.getName()
                 + ". Some earlier items may already have been deleted.");
+  }
+
+  Library.Entry rename(String parent, Library.Entry source, String requested) throws Exception {
+    validateSource(parent, source);
+    String next = name(requested);
+    if (!source.folder) {
+      String extension = source.name.substring(source.name.lastIndexOf('.'));
+      if (!next.toLowerCase(Locale.ROOT).endsWith(extension.toLowerCase(Locale.ROOT)))
+        next = name(next + extension);
+    }
+    if (source.name.equals(next)) return source;
+    require(source.uri, DocumentsContract.Document.FLAG_SUPPORTS_RENAME, "renaming items");
+    requireFreeName(parent, next);
+    Uri renamed;
+    if (local(parent)) {
+      File target = new File(checked(parent, true), next);
+      Files.move(checked(source.uri, false).toPath(), target.toPath());
+      renamed = Uri.fromFile(new File(Uri.parse(parent).getPath(), next));
+    } else {
+      renamed = DocumentsContract.renameDocument(
+          context.getContentResolver(), document(source.uri), next);
+      if (renamed == null) throw new IOException("The provider could not rename this item");
+    }
+    return new Library.Entry(renamed.toString(), next, source.folder);
   }
 
   Library.Entry move(String parent, Library.Entry source, String destination) throws Exception {

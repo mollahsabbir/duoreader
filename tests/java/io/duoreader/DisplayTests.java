@@ -7,6 +7,8 @@ public final class DisplayTests extends FeatureTest {
   void exercise() throws Exception {
     int original = app.rotation;
     String originalMode = app.mode;
+    String originalRoot = app.root, originalFolder = app.folder;
+    java.util.ArrayDeque<String> parents = new java.util.ArrayDeque<>(app.folders);
     boolean separate = app.allowDifferentFontSizes;
     int upperSize = app.upperFontSize, lowerSize = app.lowerFontSize, baseSize = app.fontSize;
     try {
@@ -60,14 +62,21 @@ public final class DisplayTests extends FeatureTest {
       check(
           "Common size controls still adjust separate fonts when the base is at its limit",
           app.fontSize == 32 && app.upperFontSize == 26 && app.lowerFontSize == 15);
-      ui(() -> app.library());
+      String fixture = android.net.Uri.fromFile(TestBooks.prepare(app)).toString();
+      ui(() -> {
+        app.library();
+        app.setRoot(fixture);
+      });
+      until(() -> !app.loadingFolder && app.entries.size() >= 4 && app.controls.list.isShown(),
+          "populated book list");
       for (int angle : new int[] {0, 90, 180, 270}) {
         ui(
             () -> {
               app.rotation = angle;
               app.appearance();
             });
-        until(() -> app.controls.root.getRotation() == angle, "rotation " + angle);
+        until(() -> app.controls.root.getRotation() == angle
+            && app.controls.list.isLaidOut(), "rotation " + angle);
         check(
             "Content follows internal rotation " + angle,
             app.controls.root.getRotation() == angle && app.top.pageHost.getRotation() == angle);
@@ -123,6 +132,9 @@ public final class DisplayTests extends FeatureTest {
             app.upperFontSize = upperSize;
             app.fontSize = baseSize;
             app.lowerFontSize = lowerSize;
+            app.setRoot(originalRoot);
+            app.folders.addAll(parents);
+            app.loadFolder(originalFolder);
             app.appearance();
             if (!originalMode.equals("library")) app.resume();
           });

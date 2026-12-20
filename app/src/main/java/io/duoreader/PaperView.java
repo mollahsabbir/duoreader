@@ -75,8 +75,11 @@ public final class PaperView extends TextView {
     setOnClickListener(
         v -> {
           if (!selectionActive && !app.turns.active && app.controls != null) {
-            if (lower && touchX > getWidth() - dp(44) && touchY < dp(43)) {
-              app.bookmarkSmallPage();
+            if (currentPage() != null && touchY < dp(44)
+                && (lower ? !app.controls.controlsVisible && touchX > getWidth() - dp(44)
+                    : touchX < dp(44))) {
+              if (lower) app.bookmarkSmallPage();
+              else app.bookmark();
               return;
             }
             int annotation = annotationAt(touchX, touchY);
@@ -188,21 +191,22 @@ public final class PaperView extends TextView {
     label(
         c,
         ellipsis(app.book == null ? "Duo Reader" : app.book.title, getWidth() - dp(84), 11),
-        dp(22),
+        dp(lower ? 22 : 48),
         dp(24),
         11,
         muted,
         Typeface.create("sans-serif", 0));
-    if (marked || lower) {
+    if (page != null && (!lower || app.controls == null || !app.controls.controlsVisible)) {
       paint.setColor(marked ? (app.controls == null ? 0xff71538a : app.controls.accent()) : muted);
       paint.setStyle(marked ? Paint.Style.FILL : Paint.Style.STROKE);
       paint.setStrokeWidth(dp(1));
       Path p = new Path();
-      p.moveTo(getWidth() - dp(35), dp(7));
-      p.lineTo(getWidth() - dp(23), dp(7));
-      p.lineTo(getWidth() - dp(23), dp(30));
-      p.lineTo(getWidth() - dp(29), dp(25));
-      p.lineTo(getWidth() - dp(35), dp(30));
+      float center = lower ? getWidth() - dp(29) : dp(29);
+      p.moveTo(center - dp(6), dp(7));
+      p.lineTo(center + dp(6), dp(7));
+      p.lineTo(center + dp(6), dp(30));
+      p.lineTo(center, dp(25));
+      p.lineTo(center - dp(6), dp(30));
       p.close();
       c.drawPath(p, paint);
       paint.setStyle(Paint.Style.FILL);

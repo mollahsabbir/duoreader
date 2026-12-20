@@ -27,6 +27,7 @@ public final class Library {
 
   public static final class Entry {
     public String uri, name, title, author = "", description = "", error = "";
+    String parent;
     public boolean folder, loaded, hasCover;
     public long modified, size, lastOpened;
     public final long stableId;
@@ -58,21 +59,31 @@ public final class Library {
   static ArrayList<Entry> list(
       Context context, String location, android.os.CancellationSignal cancellation, LibrarySort order)
       throws Exception {
+    return list(context, location, cancellation, order, null);
+  }
+
+  static ArrayList<Entry> list(
+      Context context, String location, android.os.CancellationSignal cancellation, LibrarySort order,
+      MetadataFiles metadata) throws Exception {
     ArrayList<Entry> result = new ArrayList<>();
     Uri uri = Uri.parse(location);
     if (uri.getScheme().equals("file")) {
       File[] files = new File(uri.getPath()).listFiles();
       if (files == null) throw new IOException("This folder is unavailable.");
-      for (File f : files)
+      for (File f : files) {
+        if (cancellation != null) cancellation.throwIfCanceled();
+        if (metadata != null && f.getName().endsWith(MetadataFiles.SUFFIX)
+            && f.isFile() && !java.nio.file.Files.isSymbolicLink(f.toPath()))
+          metadata.add(f.getName(), Uri.fromFile(f));
         if (!f.isHidden()
             && !java.nio.file.Files.isSymbolicLink(f.toPath())
             && (f.isDirectory() || DocumentFormat.supported(f.getName()))) {
-          if (cancellation != null) cancellation.throwIfCanceled();
           Entry e = new Entry(Uri.fromFile(f).toString(), f.getName(), f.isDirectory());
           e.modified = f.lastModified();
           e.size = f.length();
           result.add(e);
         }
+      }
     } else {
       String id =
           DocumentsContract.isDocumentUri(context, uri)
@@ -95,6 +106,8 @@ public final class Library {
           if (name == null || name.isEmpty() || name.startsWith(".") || c.getString(0) == null)
             continue;
           boolean folder = DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2));
+          if (metadata != null && !folder && name.endsWith(MetadataFiles.SUFFIX))
+            metadata.add(name, DocumentsContract.buildDocumentUriUsingTree(uri, c.getString(0)));
           if (folder || DocumentFormat.supported(name)) {
             Entry e =
                 new Entry(
@@ -108,6 +121,7 @@ public final class Library {
         }
       }
     }
+    for (Entry entry : result) entry.parent = location;
     order.order(result, ((ReaderApp) context.getApplicationContext()).stateStore, cancellation);
     return result;
   }

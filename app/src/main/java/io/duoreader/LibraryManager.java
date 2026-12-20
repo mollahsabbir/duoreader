@@ -66,6 +66,10 @@ public final class LibraryManager {
     }
     String parent = app.folder;
     LinearLayout body = ui().column();
+    String base = entry.folder ? entry.name : entry.name.substring(0, entry.name.lastIndexOf('.'));
+    ui().option(body, "Rename…", () ->
+        ui().keyboard(entry.folder ? "Rename collection" : "Rename file", base, "Rename",
+            value -> relocate(entry, parent, parent, value)));
     ui().option(
             body,
             "Move to collection…",
@@ -100,7 +104,9 @@ public final class LibraryManager {
                                   LibraryStorage storage = new LibraryStorage(app, app.root);
                                   Map<String, String> before = descendants(entry);
                                   app.editor.awaitWrites();
+                                  PortableMetadata.BookFile file = app.metadata.beforeChange(parent, entry);
                                   storage.delete(parent, entry);
+                                  if (file != null) file.deleted();
                                   return () -> {
                                     if (app.current != null
                                         && before.containsValue(app.current.uri))
@@ -154,61 +160,7 @@ public final class LibraryManager {
                     "Move here",
                     () -> {
                       ui().dialog.dismiss();
-                      String currentUri = app.current == null ? "" : app.current.uri;
-                      perform(
-                          "Move",
-                          () -> {
-                            LibraryStorage storage = new LibraryStorage(app, app.root);
-                            Map<String, String> before = descendants(source);
-                            app.editor.awaitWrites();
-                            Library.Entry moved = storage.move(originalParent, source, destination);
-                            Map<String, String> after = descendants(moved);
-                            String relocatedCurrent = null;
-                            SharedPreferences.Editor icons = app.collectionPrefs.edit();
-                            for (Map.Entry<String, String> item : before.entrySet()) {
-                              String relocated = after.get(item.getKey());
-                              if (relocated == null) continue;
-                              String oldUri = item.getValue();
-                              app.stateStore.relocate(oldUri, relocated);
-                              String icon =
-                                  app.collectionPrefs.getString("icon." + Library.id(oldUri), null);
-                              if (icon != null)
-                                icons.putString("icon." + Library.id(relocated), icon);
-                              File draft =
-                                  new File(
-                                      app.getFilesDir(), "draft-" + Library.id(oldUri) + ".json");
-                              if (draft.isFile() && !oldUri.equals(relocated)) {
-                                File target =
-                                    new File(
-                                        app.getFilesDir(),
-                                        "draft-" + Library.id(relocated) + ".json");
-                                if (!draft.renameTo(target))
-                                  throw new IOException(
-                                      "The document moved but its draft is still stored under its"
-                                          + " previous location");
-                              }
-                              if (oldUri.equals(currentUri)) relocatedCurrent = relocated;
-                            }
-                            icons.commit();
-                            String nextCurrent = relocatedCurrent;
-                            return () -> {
-                              if (nextCurrent != null
-                                  && app.current != null
-                                  && app.current.uri.equals(currentUri)) {
-                                String lastName = app.current.name;
-                                releaseCurrent(false);
-                                app.prefs
-                                    .edit()
-                                    .putString("lastUri", nextCurrent)
-                                    .putString("lastName", lastName)
-                                    .putLong("lastModified", 0)
-                                    .putLong("lastSize", 0)
-                                    .commit();
-                              }
-                              if (!app.closing && app.folder.equals(originalParent))
-                                app.loadFolder(originalParent);
-                            };
-                          });
+                      relocate(source, originalParent, destination, null);
                     });
             if (!parents.isEmpty())
               ui().option(
@@ -236,6 +188,66 @@ public final class LibraryManager {
             ui().showDialog("Choose destination", body);
           };
         });
+  }
+
+  private void relocate(Library.Entry source, String parent, String destination, String name) {
+    String root = app.root;
+    String lastUri = app.prefs.getString("lastUri", "");
+    String lastName = app.prefs.getString("lastName", "");
+    String lastParent = app.prefs.getString("lastParent", parent);
+    perform(name == null ? "Move" : "Rename", () -> {
+      LibraryStorage storage = new LibraryStorage(app, root);
+      Map<String, String> before = descendants(source);
+      app.editor.awaitWrites();
+      PortableMetadata.BookFile file = app.metadata.beforeChange(parent, source);
+      Library.Entry moved = name == null
+          ? storage.move(parent, source, destination)
+          : storage.rename(parent, source, name);
+      Map<String, String> after = descendants(moved);
+      moved.parent = destination;
+      SharedPreferences.Editor icons = app.collectionPrefs.edit();
+      String relocatedLast = null;
+      String relocatedParent = lastUri.equals(source.uri) ? destination : lastParent;
+      for (Map.Entry<String, String> item : before.entrySet()) {
+        String oldUri = item.getValue(), newUri = after.get(item.getKey());
+        if (newUri == null) continue;
+        if (oldUri.equals(lastUri)) relocatedLast = newUri;
+        if (oldUri.equals(lastParent)) relocatedParent = newUri;
+        if (oldUri.equals(newUri)) continue;
+        app.stateStore.relocate(oldUri, newUri);
+        String icon = app.collectionPrefs.getString("icon." + Library.id(oldUri), null);
+        if (icon != null) {
+          String newIcon = "icon." + Library.id(newUri);
+          long updated = app.collectionPrefs.getLong("icon." + Library.id(oldUri) + ".updated", 0);
+          icons.putString(newIcon, icon).putLong(newIcon + ".updated", updated);
+        }
+        File draft = new File(app.getFilesDir(), "draft-" + Library.id(oldUri) + ".json");
+        if (draft.isFile()) {
+          File target = new File(app.getFilesDir(), "draft-" + Library.id(newUri) + ".json");
+          if (target.exists() || !draft.renameTo(target))
+            throw new IOException("The document moved but its draft is still under its previous location");
+        }
+      }
+      if (!icons.commit()) throw new IOException("Could not save the relocated collection icons");
+      if (!moved.folder && !source.name.equals(moved.name))
+        app.prefs.edit().putBoolean(app.key(moved.uri) + "useFilename", true)
+            .putLong(app.key(moved.uri) + "updated", System.currentTimeMillis()).commit();
+      if (file != null && (!source.name.equals(moved.name) || !parent.equals(destination)))
+        file.moved(destination, moved);
+      String next = relocatedLast;
+      String nextParent = relocatedParent;
+      return () -> {
+        if (next != null && lastUri.equals(app.prefs.getString("lastUri", ""))) {
+          if (app.current != null && lastUri.equals(app.current.uri)) releaseCurrent(false);
+          app.prefs.edit().putString("lastUri", next)
+              .putString("lastParent", nextParent)
+              .putString("lastName", lastUri.equals(source.uri) ? moved.name : lastName)
+              .putLong("lastModified", 0).putLong("lastSize", 0).commit();
+        }
+        if (name != null) selectOnReload(parent, moved);
+        else if (!app.closing && app.folder.equals(parent)) app.loadFolder(parent);
+      };
+    });
   }
 
   private Map<String, String> descendants(Library.Entry root) throws Exception {

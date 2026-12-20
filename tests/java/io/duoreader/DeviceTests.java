@@ -197,6 +197,18 @@ public final class DeviceTests extends Instrumentation {
           "Two screens contain consecutive text without a gap",
           app.topPage.next.equals(app.bottomPage.start));
       ReaderApp.Location start = app.position, next = app.spreadEnd();
+      int beforeStick = app.fontSize;
+      ui(() -> {
+        long now = SystemClock.uptimeMillis();
+        for (float x : new float[] {.22f, .95f, 0f, -.95f, 0f}) {
+          MotionEvent event = MotionEvent.obtain(now, now, MotionEvent.ACTION_MOVE, x, 0, 0);
+          event.setSource(InputDevice.SOURCE_JOYSTICK);
+          if (!app.controller.motion(event)) throw new AssertionError("Unconsumed stick");
+          event.recycle();
+        }
+      });
+      check("The analog stick cannot resize reading text", app.fontSize == beforeStick);
+      check("Night uses OLED black", ReaderApp.PAPER_COLORS[2] == Color.BLACK);
       press(KeyEvent.KEYCODE_DPAD_RIGHT);
       check("D-pad Right advances by exactly the two displayed pages", app.position.equals(next));
       press(KeyEvent.KEYCODE_DPAD_LEFT);
@@ -997,6 +1009,19 @@ public final class DeviceTests extends Instrumentation {
         app.bookmarkedAt(lower) && app.marks.length() == oldCount + 1);
     shellInput("tap " + (app.controls.root.getWidth() - 30) + " 30");
     check("Corner tap also removes that bookmark", app.marks.length() == oldCount);
+    for (int i = 0; i < 2; i++) {
+      ui(() -> {
+        long now = SystemClock.uptimeMillis();
+        for (int action : new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+          MotionEvent event = MotionEvent.obtain(now, now, action, 25, 25, 0);
+          app.top.paper.dispatchTouchEvent(event);
+          event.recycle();
+        }
+      });
+      check("Outer left corner toggles the larger page " + i,
+          app.bookmarkedAt(app.topPage.start) == (i == 0)
+              && app.marks.length() == oldCount + 1 - i);
+    }
     press(KeyEvent.KEYCODE_BUTTON_A);
     check(
         "A exposes button-navigation for quick reading controls",

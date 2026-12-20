@@ -193,6 +193,10 @@ public final class Paginator {
     result.layout = finalLayout;
     result.chapterTitle = app.book.chapters.get(chapter).title;
     int end = start + count;
+    int chapters = app.book.chapters.size();
+    result.last = chapter + 1 == chapters && end >= source.length();
+    float fraction = start / (float) Math.max(1, source.length());
+    result.percent = Math.min(99, Math.round(100 * (chapter + fraction) / chapters));
     result.next =
         end >= source.length() && chapter + 1 < app.book.chapters.size()
             ? new ReaderApp.Location(chapter + 1, 0)

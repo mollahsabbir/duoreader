@@ -57,7 +57,9 @@ public final class ComicReader {
   }
 
   int progress() {
-    return archive == null ? 0 : Math.round(100f * index / Math.max(1, archive.names.size() - 1));
+    if (archive == null) return 0;
+    int count = archive.names.size();
+    return index + 2 >= count ? 100 : Math.min(99, Math.round(100f * index / (count - 1)));
   }
 
   Future<?> open(Library.Entry opened, int openGeneration) {
@@ -65,6 +67,7 @@ public final class ComicReader {
         () -> {
           ComicArchive candidate = null;
           try {
+            app.metadata.restore(opened);
             File file =
                 EpubCache.resolve(
                     app,
@@ -101,6 +104,7 @@ public final class ComicReader {
                               result.names.size() - 1,
                               app.prefs.getInt(app.key(opened.uri) + "comicPage", 0)));
                   app.current = opened;
+                  app.position = new ReaderApp.Location(0, 0);
                   app.selected = opened;
                   app.mode = "comic";
                   app.busy = false;
@@ -264,9 +268,9 @@ public final class ComicReader {
     overlay.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
     overlay.setBackground(ui.shape(ui.translucent(ui.shell(), 235), ui.line(), 1));
     LinearLayout top = ui.row();
-    ui.addWeighted(top, ui.button("Library", app::library));
-    ui.addWeighted(top, ui.button("Pages", this::pages));
-    ui.addWeighted(top, ui.button("Menu", this::menu));
+    ui.addWeighted(top, ui.libraryExit());
+    ui.addWeighted(top, ui.toolButton("Pages", this::pages));
+    ui.addWeighted(top, ui.toolButton("Menu", this::menu));
     overlay.addView(top);
     status = ui.text("", 12, ui.ink());
     overlay.addView(status);

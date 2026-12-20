@@ -86,6 +86,8 @@ public final class StackedReadingTests extends FeatureTest {
       until(() -> !app.turns.active && app.position.equals(next), "next passage at end of book");
     }
     check("Final EPUB page can occupy the upper display", app.end(app.topPage.next) && app.turnTarget(1) == null);
+    check("The final EPUB page shows and saves completion",
+        app.progressPercent() == 100 && app.prefs.getInt(app.bookKey() + "percent", 0) == 100);
     ui(() -> app.controls.readerMenu());
     selectMode(false);
     ui(() -> app.jump(first.start));
@@ -109,6 +111,8 @@ public final class StackedReadingTests extends FeatureTest {
         app.comics.page(false).getPixel(0, 0) == secondColor && app.comics.label(true).equals("3 / 4"));
     swipe(app.controls.root.getChildAt(0), false);
     until(() -> app.comics.index() == 2 && app.comics.page(true) != null, "vertical comic swipe");
+    check("A final comic spread counts the last page on the smaller display",
+        app.progressPercent() == 100 && app.prefs.getInt(app.bookKey() + "percent", 0) == 100);
     button(KeyEvent.KEYCODE_BUTTON_R1);
     button(KeyEvent.KEYCODE_BUTTON_R1);
     check("Comic stops on its last page", app.comics.index() == 3 && app.comics.label(true).isEmpty());

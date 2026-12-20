@@ -70,8 +70,10 @@ public final class TestDocumentsProvider extends ContentProvider {
                       ? 0
                       : child.isDirectory()
                           ? DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE
+                              | DocumentsContract.Document.FLAG_SUPPORTS_RENAME
                               | DocumentsContract.Document.FLAG_SUPPORTS_DELETE
                           : DocumentsContract.Document.FLAG_SUPPORTS_WRITE
+                              | DocumentsContract.Document.FLAG_SUPPORTS_RENAME
                               | DocumentsContract.Document.FLAG_SUPPORTS_DELETE;
             else if (column.equals("_size")) value = child.length();
             else if (column.equals("last_modified")) value = child.lastModified();
@@ -104,6 +106,15 @@ public final class TestDocumentsProvider extends ContentProvider {
             ? created.mkdir()
             : created.createNewFile())) throw new IOException("Already exists");
         result.putParcelable("uri", DocumentsContract.buildDocumentUriUsingTree(uri, id(created)));
+        return result;
+      }
+      if (method.equals("android:renameDocument")) {
+        String name = extras.getString("_display_name");
+        if (parent.equals(root) || name.contains("/") || name.contains(".."))
+          throw new IOException("Invalid fixture rename");
+        File renamed = new File(parent.getParentFile(), name);
+        java.nio.file.Files.move(parent.toPath(), renamed.toPath());
+        result.putParcelable("uri", DocumentsContract.buildDocumentUriUsingTree(uri, id(renamed)));
         return result;
       }
       if (method.equals("android:deleteDocument")) {

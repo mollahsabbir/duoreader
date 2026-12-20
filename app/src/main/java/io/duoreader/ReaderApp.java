@@ -34,10 +34,12 @@ public final class ReaderApp extends Application {
   public final ArrayList<Runnable> listeners = new ArrayList<>();
   public final SpreadTurn turns = new SpreadTurn(this);
   public final PairedTasks pairedTasks = new PairedTasks(this);
+  final LibraryWatch libraryWatch = new LibraryWatch(this);
   public final Paginator paginator = new Paginator(this);
   public final DisplayTypography typography = new DisplayTypography(this);
   public final TextEditor editor = new TextEditor(this);
   public final LibraryManager libraryManager = new LibraryManager(this);
+  final PortableMetadata metadata = new PortableMetadata(this);
   public final ComicReader comics = new ComicReader(this);
   public final EnglishDictionary dictionary = new EnglishDictionary(this);
   public final BookSearch searchService = new BookSearch();
@@ -77,7 +79,7 @@ public final class ReaderApp extends Application {
   public static final String[] THEMES = {"Black", "16Bit", "GC", "Ice Blue", "Clear Purple"};
   public static final String[] FONTS = {"Literary serif", "Clean sans", "Monospace"};
   public static final String[] PAPER_NAMES = {"Light", "Warm paper", "Night"};
-  public static final int[] PAPER_COLORS = {0xfffbfaf5, 0xfff4edda, 0xff181b1b};
+  public static final int[] PAPER_COLORS = {0xfffbfaf5, 0xfff4edda, Color.BLACK};
   public static final int[] PAPER_INKS = {0xff2f342d, 0xff2f342d, 0xffdadacf};
   public static final int[] HIGHLIGHT_COLORS = {0xffefd374, 0xffa7d59b, 0xff9dcee5, 0xffefb0c8};
   public static final String[] HIGHLIGHT_NAMES = {"Yellow", "Green", "Blue", "Pink"};
@@ -103,6 +105,8 @@ public final class ReaderApp extends Application {
 
   public static final class Page {
     public Location start, next;
+    int percent;
+    boolean last;
     public StaticLayout layout;
     public String chapterTitle;
     public CharSequence text;
@@ -160,6 +164,7 @@ public final class ReaderApp extends Application {
               () -> {
                 ready = true;
                 root = prefs.getString("root", defaultRoot);
+                metadata.root(root);
                 folder = root;
                 restoreBrowser();
                 if (restoring) {
@@ -185,6 +190,13 @@ public final class ReaderApp extends Application {
 
   public String bookKey() {
     return current == null ? "" : key(current.uri);
+  }
+
+  String displayTitle(Library.Entry entry) {
+    if (entry.folder) return entry.name;
+    if (!prefs.getBoolean(key(entry.uri) + "useFilename", false)) return entry.title;
+    int dot = entry.name.lastIndexOf('.');
+    return dot > 0 ? entry.name.substring(0, dot) : entry.name;
   }
 
   public String folderLabel() {
@@ -219,6 +231,7 @@ public final class ReaderApp extends Application {
   }
 
   public void changed() {
+    libraryWatch.update();
     for (Runnable r : new ArrayList<>(listeners)) r.run();
   }
 
@@ -317,12 +330,17 @@ public final class ReaderApp extends Application {
   }
 
   public boolean setCollectionIcon(String uri, String icon) {
+    String key = "icon." + Library.id(uri);
     boolean saved =
         collectionPrefs
             .edit()
-            .putString("icon." + Library.id(uri), CollectionIcons.valid(icon))
+            .putString(key, CollectionIcons.valid(icon))
+            .putLong(key + ".updated", System.currentTimeMillis())
             .commit();
-    if (saved) changed();
+    if (saved) {
+      metadata.saveIcon(uri);
+      changed();
+    }
     return saved;
   }
 
@@ -337,9 +355,9 @@ public final class ReaderApp extends Application {
     if (target == null) return;
     if (folder != null && selected != null) selectEntry(selected);
     libraryRepository.cancelRequests();
+    if (!target.equals(folder)) entries = new ArrayList<>();
     folder = target;
     loadingFolder = true;
-    entries = new ArrayList<>();
     selected = null;
     selectedPreview = null;
     previewLoading = false;
@@ -372,6 +390,7 @@ public final class ReaderApp extends Application {
                     if (generation != folderGeneration) return;
                     loadingFolder = false;
                     entries = result;
+                    if (error.isEmpty()) metadata.browse(target);
                     int index =
                         Math.max(
                             0,
@@ -418,6 +437,7 @@ public final class ReaderApp extends Application {
   public void setRoot(String uri) {
     turns.cancel();
     root = uri;
+    metadata.root(root);
     folders.clear();
     resumePending = false;
     mode = "library";
@@ -446,6 +466,9 @@ public final class ReaderApp extends Application {
     status = "Opening " + entry.title + "…";
     int generation = ++openGeneration;
     final Library.Entry opened = new Library.Entry(entry.uri, entry.name, false);
+    opened.parent = entry.parent;
+    if (opened.parent == null && opened.uri.equals(prefs.getString("lastUri", "")))
+      opened.parent = prefs.getString("lastParent", folder);
     opened.lastOpened = System.currentTimeMillis();
     opened.modified = entry.modified;
     opened.size = entry.size;
@@ -467,6 +490,7 @@ public final class ReaderApp extends Application {
             () -> {
               Epub candidate = null;
               try {
+                metadata.restore(opened);
                 candidate =
                     new Epub(Library.cached(this, opened.uri, opened.modified, opened.size));
                 if (candidate.title.equals("Untitled")) candidate.title = opened.title;
@@ -757,9 +781,6 @@ public final class ReaderApp extends Application {
   }
 
   public void library() {
-    boolean refreshOrder = !mode.equals("library")
-        && (librarySort == LibrarySort.OPENED || librarySort == LibrarySort.MODIFIED);
-    if (!mode.equals("library")) status = "";
     endSelections();
     turns.cancel();
     comics.suspend();
@@ -767,41 +788,9 @@ public final class ReaderApp extends Application {
     restoring = false;
     cancelOpen();
     mode = "library";
-    if (refreshOrder && folder != null) {
-      save();
-      loadFolder(folder);
-      return;
-    }
-    Library.Entry target = null;
-    if (selected != null)
-      for (Library.Entry entry : entries)
-        if (entry.uri.equals(selected.uri)) {
-          target = entry;
-          break;
-        }
-    if (target == null && !entries.isEmpty()) {
-      String saved = browserPrefs.getString("selected." + Library.id(folder), "");
-      int index =
-          Math.max(
-              0,
-              Math.min(entries.size() - 1, browserPrefs.getInt("index." + Library.id(folder), 0)));
-      target = entries.get(index);
-      for (Library.Entry entry : entries)
-        if (entry.uri.equals(saved)) {
-          target = entry;
-          break;
-        }
-    }
-    selected = null;
-    selectedPreview = null;
-    if (target != null) selectEntry(target);
-    else {
-      ++previewGeneration;
-      previewLoading = false;
-      TaskExecutors.cancel(previewTask, previews);
-    }
     save();
-    changed();
+    if (folder != null) loadFolder(folder);
+    else changed();
   }
 
   public void close() {
@@ -810,6 +799,7 @@ public final class ReaderApp extends Application {
     save();
     libraryRepository.cancelRequests();
     closing = true;
+    libraryWatch.update();
     cancelOpen();
     if (folderCancellation != null) folderCancellation.cancel();
     TaskExecutors.cancel(folderTask, folderWorker);
@@ -860,27 +850,13 @@ public final class ReaderApp extends Application {
   }
 
   public int progressPercent() {
-    return progressPercent(position);
+    if (comics.active()) return comics.progress();
+    return book == null ? 0 : spreadPercent(topPage, bottomPage);
   }
 
-  public int progressPercent(Location location) {
-    if (comics.active()) return comics.progress();
-    if (book == null) return 0;
-    float fraction = 0;
-    try {
-      fraction =
-          location.offset
-              / (float)
-                  Math.max(
-                      1,
-                      book.text(
-                              location.chapter,
-                              topWidth,
-                              Math.max(60, Math.min(topHeight, bottomHeight) - 20))
-                          .length());
-    } catch (Exception ignored) {
-    }
-    return Math.min(100, Math.round(100 * (location.chapter + fraction) / book.chapters.size()));
+  static int spreadPercent(Page first, Page second) {
+    if (first == null) return 0;
+    return first.last || second != null && second.last ? 100 : first.percent;
   }
 
   public void save() {
@@ -891,22 +867,37 @@ public final class ReaderApp extends Application {
     }
     android.content.SharedPreferences.Editor e =
         prefs.edit().putBoolean("reading", !mode.equals("library"));
-    if (comics.active()) e.putInt(bookKey() + "comicPage", comics.index());
-    if (current != null)
-      e.putString(bookKey() + "uri", current.uri)
+    boolean export = false;
+    if (current != null) {
+      String key = bookKey();
+      String annotations = marks.toString();
+      int percent = progressPercent(), comic = comics.active() ? comics.index() : 0;
+      export = prefs.getLong(key + "lastOpened", 0) != current.lastOpened
+          || prefs.getInt(key + "chapter", -1) != position.chapter
+          || prefs.getInt(key + "offset", -1) != position.offset
+          || prefs.getInt(key + "comicPage", 0) != comic
+          || prefs.getInt(key + "percent", -1) != percent
+          || !prefs.getString(key + "marks", "").equals(annotations);
+      if (export) e.putLong(key + "updated",
+          Math.max(System.currentTimeMillis(), prefs.getLong(key + "updated", 0) + 1));
+      e.putString(key + "uri", current.uri)
+          .putString("lastParent", current.parent)
           .putString("lastUri", current.uri)
           .putString("lastName", current.name)
           .putLong("lastModified", current.modified)
           .putLong("lastSize", current.size)
-          .putLong(bookKey() + "lastOpened", current.lastOpened)
-          .putString(bookKey() + "title", current.title)
-          .putInt(bookKey() + "chapter", position.chapter)
-          .putInt(bookKey() + "offset", position.offset)
-          .putInt(bookKey() + "percent", progressPercent())
-          .putString(bookKey() + "marks", marks.toString());
+          .putLong(key + "lastOpened", current.lastOpened)
+          .putString(key + "title", current.title)
+          .putInt(key + "chapter", position.chapter)
+          .putInt(key + "offset", position.offset)
+          .putInt(key + "comicPage", comic)
+          .putInt(key + "percent", percent)
+          .putString(key + "marks", annotations);
+    }
     // SharedPreferences uses an atomic backup/replace and fsync. Complete the write
     // before changed() can publish a new position; lifecycle callbacks are only extra checkpoints.
     lastSaveSuccessful = e.commit();
+    if (export) metadata.saveBook(current);
     if (!lastSaveSuccessful) {
       status = "Your reading position could not be saved. Check available storage.";
       Log.e("DuoReader", status);

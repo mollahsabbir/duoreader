@@ -118,6 +118,20 @@ public final class LibrarySortTests extends FeatureTest {
     check("R1 opens the same sort picker as the toolbar",
         app.controls.dialog != null && app.controls.findButton(app.controls.dialogSurface, LibrarySort.OPENED.label) != null);
     ui(() -> app.controls.dialog.dismiss());
+    android.widget.Button sort =
+        (android.widget.Button) app.controls.findButton(app.controls.root, "Sort");
+    check("Sort and Resume have toolbar icons", sort.getCompoundDrawables()[0] != null
+        && app.controls.resumeButton.getCompoundDrawables()[0] != null);
+    ui(() -> app.controls.readerMenu());
+    check("Library menu omits the reading guide",
+        app.controls.findButton(app.controls.dialogSurface, "Button guide") == null);
+    for (String label : new String[] {"Refresh library", "Sort books & collections",
+        "Manage selected item", "Import files…", "Close app"}) {
+      android.widget.Button item =
+          (android.widget.Button) app.controls.findButton(app.controls.dialogSurface, label);
+      check("Library menu icon for " + label, item != null && item.getCompoundDrawables()[0] != null);
+    }
+    ui(() -> app.controls.dialog.dismiss());
   }
 
   void exercise() throws Exception {
@@ -149,6 +163,21 @@ public final class LibrarySortTests extends FeatureTest {
       check("Default file names are alphabetical with collections first",
           names().equals(Arrays.asList("Shelf", "Amber.txt", "Birch.cbz", "Cedar.epub", "Dune.md")));
       ui(() -> app.controls.preview(item("Cedar.epub")));
+      File incoming = new File(dir, "Incoming.txt");
+      Files.write(incoming.toPath(), new byte[] {65});
+      until(() -> !app.loadingFolder && app.entries.size() == 6, "automatic addition");
+      check("An external addition retains the selected book",
+          app.selected.name.equals("Cedar.epub"));
+      Files.delete(incoming.toPath());
+      until(() -> !app.loadingFolder && app.entries.size() == 5, "automatic removal");
+      ui(() -> app.open(item("Cedar.epub")));
+      until(() -> !app.busy && app.mode.equals("reading"), "read during change");
+      Files.write(incoming.toPath(), new byte[] {66});
+      ui(app::library);
+      until(() -> !app.loadingFolder && app.entries.size() == 6, "return to changed folder");
+      check("Returning to the library refreshes name sorting", item("Incoming.txt") != null);
+      Files.delete(incoming.toPath());
+      until(() -> !app.loadingFolder && app.entries.size() == 5, "remove while browsing");
       choose(LibrarySort.NAME_DESC);
       check("Reverse file name sorting preserves the selected document URI",
           names().equals(Arrays.asList("Shelf", "Dune.md", "Cedar.epub", "Birch.cbz", "Amber.txt"))

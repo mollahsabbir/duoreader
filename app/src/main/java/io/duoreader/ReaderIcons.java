@@ -9,6 +9,32 @@ import android.text.style.ImageSpan;
 /** Small native vector marks, also rendered inside Android's text-selection toolbar. */
 public final class ReaderIcons {
   public static String action(String label) {
+    if (label.equals("Continue reading") || label.equals("Resume")) return "resume";
+    if (label.equals("Sort") || label.startsWith("Sort books")) return "sort";
+    if (label.equals("Menu")) return "menu";
+    if (label.equals("Close app")) return "power";
+    if (label.equals("Back") || label.equals("Library")) return "back";
+    if (label.equals("Open") || label.startsWith("Go to")) return "open";
+    if (label.startsWith("Change collection icon")) return "palette";
+    if (label.startsWith("Choose ") || label.equals("Use app book folder")
+        || label.equals("Parent collection")) return "folder";
+    if (label.startsWith("Refresh") || label.startsWith("Reload")) return "refresh";
+    if (label.startsWith("Manage selected")) return "manage";
+    if (label.startsWith("Import")) return "import";
+    if (label.startsWith("Rename")) return "edit";
+    if (label.startsWith("Preferences")) return "settings";
+    if (label.startsWith("Advanced display") || label.startsWith("Match larger")) return "display";
+    if (label.startsWith("Page turns") || label.startsWith("Book spread")) return "spread";
+    if (label.startsWith("Stacked")) return "stack";
+    if (label.startsWith("Library theme") || label.startsWith("Page color")) return "palette";
+    if (label.startsWith("Keep screens awake") || label.startsWith("Brightness")) return "sun";
+    if (label.startsWith("Bookmarks")) return "bookmark";
+    if (label.startsWith("Select passage")) return "select-all";
+    if (label.startsWith("Keybindings")) return "keys";
+    if (label.equals("Button guide")) return "help";
+    if (label.startsWith("Save")) return "save";
+    if (label.equals("Contents") || label.equals("Pages")) return "contents";
+    if (label.equals("Search")) return "search";
     if (label.startsWith("Change highlight color")) return "palette";
     if (label.startsWith("Delete")) return "delete";
     if (label.startsWith("Edit")) return "edit";
@@ -48,6 +74,13 @@ public final class ReaderIcons {
       this.color = color;
     }
 
+    private void line(Canvas canvas, float... points) {
+      Path path = new Path();
+      path.moveTo(points[0], points[1]);
+      for (int i = 2; i < points.length; i += 2) path.lineTo(points[i], points[i + 1]);
+      canvas.drawPath(path, paint);
+    }
+
     public void draw(Canvas canvas) {
       canvas.save();
       canvas.translate(getBounds().left, getBounds().top);
@@ -58,7 +91,80 @@ public final class ReaderIcons {
       paint.setStrokeJoin(Paint.Join.ROUND);
       paint.setStrokeCap(Paint.Cap.ROUND);
       Path p = new Path();
-      if (kind.equals("palette")) {
+      if (kind.equals("resume")) {
+        canvas.drawCircle(12, 12, 9, paint);
+        paint.setStyle(Paint.Style.FILL);
+        line(canvas, 10, 7, 17, 12, 10, 17, 10, 7);
+      } else if (kind.equals("sort")) {
+        line(canvas, 3, 5, 15, 5);
+        line(canvas, 3, 11, 12, 11);
+        line(canvas, 3, 17, 9, 17);
+        line(canvas, 18, 4, 18, 20);
+        line(canvas, 14, 16, 18, 20, 22, 16);
+      } else if (kind.equals("menu") || kind.equals("contents")) {
+        for (int y = 6; y <= 18; y += 6) {
+          if (kind.equals("contents")) canvas.drawCircle(4, y, .65f, paint);
+          line(canvas, kind.equals("contents") ? 9 : 3, y, 21, y);
+        }
+      } else if (kind.equals("back")) {
+        line(canvas, 10, 5, 3, 12, 10, 19);
+        line(canvas, 3, 12, 21, 12);
+      } else if (kind.equals("search")) {
+        canvas.drawCircle(10, 10, 7, paint);
+        line(canvas, 15, 15, 21, 21);
+      } else if (kind.equals("folder") || kind.equals("open")) {
+        line(canvas, 2, 19, 2, 5, 9, 5, 12, 8, 21, 8, 21, 19, 2, 19);
+        line(canvas, 2, 10, 21, 10);
+      } else if (kind.equals("import")) {
+        line(canvas, 12, 3, 12, 15);
+        line(canvas, 7, 10, 12, 15, 17, 10);
+        line(canvas, 3, 15, 3, 20, 21, 20, 21, 15);
+      } else if (kind.equals("refresh")) {
+        canvas.drawArc(4, 4, 20, 20, -50, 290, false, paint);
+        line(canvas, 12, 7, 18, 7, 18, 1);
+      } else if (kind.equals("power")) {
+        canvas.drawArc(4, 4, 20, 20, -53, 286, false, paint);
+        line(canvas, 12, 2, 12, 12);
+      } else if (kind.equals("manage")) {
+        canvas.drawRoundRect(3, 3, 21, 21, 3, 3, paint);
+        for (int x = 7; x <= 17; x += 5) canvas.drawCircle(x, 12, .7f, paint);
+      } else if (kind.equals("settings")) {
+        for (int y = 5; y <= 19; y += 7) {
+          int x = y == 12 ? 16 : 8;
+          line(canvas, 3, y, x - 2, y);
+          canvas.drawCircle(x, y, 2, paint);
+          line(canvas, x + 2, y, 21, y);
+        }
+      } else if (kind.equals("sun")) {
+        canvas.drawCircle(12, 12, 5, paint);
+        for (int i = 0; i < 8; i++) {
+          line(canvas, 12, 2, 12, 4);
+          canvas.rotate(45, 12, 12);
+        }
+      } else if (kind.equals("display") || kind.equals("spread") || kind.equals("stack")) {
+        canvas.drawRoundRect(2, 4, 22, 20, 2, 2, paint);
+        if (kind.equals("stack")) line(canvas, 2, 12, 22, 12);
+        else line(canvas, kind.equals("display") ? 14 : 12, 4,
+            kind.equals("display") ? 14 : 12, 20);
+      } else if (kind.equals("bookmark")) {
+        line(canvas, 5, 21, 5, 3, 19, 3, 19, 21, 12, 16, 5, 21);
+      } else if (kind.equals("keys")) {
+        canvas.drawRoundRect(2, 5, 22, 19, 2, 2, paint);
+        for (int x = 6; x <= 18; x += 4) {
+          canvas.drawPoint(x, 9, paint);
+          canvas.drawPoint(x, 12, paint);
+        }
+        line(canvas, 8, 16, 16, 16);
+      } else if (kind.equals("help")) {
+        canvas.drawCircle(12, 12, 9, paint);
+        canvas.drawArc(9, 6, 15, 12, 180, 270, false, paint);
+        line(canvas, 12, 12, 12, 14);
+        canvas.drawPoint(12, 17, paint);
+      } else if (kind.equals("save")) {
+        line(canvas, 3, 3, 17, 3, 21, 7, 21, 21, 3, 21, 3, 3);
+        canvas.drawRect(7, 3, 15, 9, paint);
+        canvas.drawRect(7, 14, 17, 21, paint);
+      } else if (kind.equals("palette")) {
         p.moveTo(20, 15);
         p.cubicTo(23, 8, 17, 2, 11, 3);
         p.cubicTo(3, 3, 0, 13, 5, 18);
