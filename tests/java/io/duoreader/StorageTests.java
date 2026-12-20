@@ -50,6 +50,11 @@ public final class StorageTests extends FeatureTest {
             : "Provider mutations protect duplicates, paths, and root",
         duplicate && escape && rootDelete);
     String oldUri = text.uri;
+    Library.Entry renamed = storage.rename(first.uri, text, "Renamed-" + suffix);
+    check("Rename preserves original bytes and extension on " + Uri.parse(root).getScheme(),
+        renamed.name.endsWith(".txt")
+            && TextDocument.load(app, renamed.uri).text.equals("Original text\n"));
+    text = storage.rename(first.uri, renamed, "Original-" + suffix);
     app.prefs
         .edit()
         .putInt(app.key(oldUri) + "offset", 42)

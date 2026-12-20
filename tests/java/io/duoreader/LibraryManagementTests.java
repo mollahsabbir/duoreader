@@ -61,6 +61,25 @@ public final class LibraryManagementTests extends FeatureTest {
     throw new AssertionError("Missing item " + name);
   }
 
+  void longPress(String name) {
+    ui(() -> {
+      ListView list = app.controls.list;
+      int position = app.entries.indexOf(entry(name));
+      View row = list.getChildAt(position - list.getFirstVisiblePosition());
+      if (!list.getOnItemLongClickListener().onItemLongClick(
+          list, row, position, list.getItemIdAtPosition(position)))
+        throw new AssertionError("Long press was not consumed");
+    });
+  }
+
+  void rename(String name) throws Exception {
+    click("Rename…");
+    ui(() -> field(app.controls.dialogSurface).setText(name));
+    click("Rename");
+    until(() -> !app.busy && !app.loadingFolder && app.selected != null
+        && app.selected.name.startsWith(name), "rename " + name);
+  }
+
   void exercise() throws Exception {
     String root = app.root, folder = app.folder;
     ArrayDeque<String> parents = new ArrayDeque<>(app.folders);
@@ -137,6 +156,19 @@ public final class LibraryManagementTests extends FeatureTest {
           app.entries.isEmpty() && !new File(fixtures, "Collection").exists());
       create("New Markdown file", "Markdown");
       check("Creation uses the correct Markdown extension", entry("Markdown.md") != null);
+      longPress("Markdown.md");
+      check("Holding a file offers rename without opening it",
+          app.mode.equals("library") && find(app.controls.dialogSurface, "Rename…") != null);
+      rename("Journal");
+      check("Rename keeps the file type", new File(fixtures, "Journal.md").isFile());
+      create("New collection", "Fiction");
+      ui(() -> app.setCollectionIcon(entry("Fiction").uri, "rocket"));
+      longPress("Fiction");
+      check("Holding a collection offers icon editing",
+          find(app.controls.dialogSurface, "Change collection icon") != null);
+      rename("Sci-fi");
+      check("A renamed collection retains its icon",
+          app.collectionIcon(entry("Sci-fi").uri).equals("rocket"));
     } finally {
       ui(
           () -> {

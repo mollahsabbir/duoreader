@@ -329,26 +329,21 @@ public final class ReaderUi {
     empty.setPadding(dp(20), dp(25), dp(20), dp(25));
     body.addView(empty, new LinearLayout.LayoutParams(-1, 0, 1));
     list.setEmptyView(empty);
-    list.setOnItemClickListener(
-        (p, v, index, id) -> {
-          if (!app.mode.equals("library")
-              || app.loadingFolder
-              || app.busy
-              || app.closing
-              || adapter == null) return;
-          Library.Entry entry = adapter.entry(index);
-          Object bound = v == null ? null : v.getTag();
-          if (entry == null
-              || id != entry.stableId
-              || !(bound instanceof Library.Entry)
-              || !entry.uri.equals(((Library.Entry) bound).uri)) return;
-          for (Library.Entry current : app.entries)
-            if (current.uri.equals(entry.uri)) {
-              preview(current);
-              app.enter(current);
-              return;
-            }
-        });
+    list.setOnItemClickListener((parentView, view, index, id) -> {
+      Library.Entry entry = touchedEntry(view, index, id);
+      if (entry != null) {
+        preview(entry);
+        app.enter(entry);
+      }
+    });
+    list.setOnItemLongClickListener((parentView, view, index, id) -> {
+      Library.Entry entry = touchedEntry(view, index, id);
+      if (entry != null) {
+        preview(entry);
+        app.libraryManager.manage(entry);
+      }
+      return true;
+    });
     list.setOnItemSelectedListener(
         new AdapterView.OnItemSelectedListener() {
           public void onItemSelected(AdapterView<?> p, View v, int index, long id) {
@@ -369,6 +364,18 @@ public final class ReaderUi {
       list.setSelection(app.selectedIndex());
       list.requestFocusFromTouch();
     }
+  }
+
+  private Library.Entry touchedEntry(View view, int index, long id) {
+    if (!app.mode.equals("library") || app.loadingFolder || app.busy || app.closing
+        || adapter == null || view == null) return null;
+    Library.Entry entry = adapter.entry(index);
+    Object bound = view.getTag();
+    if (entry == null || id != entry.stableId || !(bound instanceof Library.Entry)
+        || !entry.uri.equals(((Library.Entry) bound).uri)) return null;
+    for (Library.Entry current : app.entries)
+      if (current.uri.equals(entry.uri)) return current;
+    return null;
   }
 
   LinearLayout hardwareStrip(LibraryTheme palette) {
