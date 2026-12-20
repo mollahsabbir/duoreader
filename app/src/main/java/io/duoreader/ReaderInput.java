@@ -60,10 +60,15 @@ public final class ReaderInput {
   public static final class Controller {
     private final ReaderApp app;
     private int pressed, repeats;
+    private boolean stick;
     private final Runnable repeat =
         new Runnable() {
           public void run() {
             if (pressed != 0 && app.controls != null) {
+              if (stick && reading()) {
+                cancel();
+                return;
+              }
               app.controls.routeControllerKey(
                   new ScreenKey(KeyEvent.ACTION_DOWN, pressed, ++repeats));
               app.main.postDelayed(this, 110);
@@ -75,16 +80,21 @@ public final class ReaderInput {
       this.app = app;
     }
 
+    private boolean reading() {
+      return app.mode.equals("reading") && app.controls != null
+          && !app.controls.controlsFocus && app.controls.dialog == null;
+    }
+
     public boolean motion(MotionEvent event) {
       if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK)
           || event.getActionMasked() != MotionEvent.ACTION_MOVE) return false;
       float x = event.getAxisValue(MotionEvent.AXIS_HAT_X),
           y = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
-      if (Math.abs(x) < .5f && Math.abs(y) < .5f) {
+      stick = Math.abs(x) < .5f && Math.abs(y) < .5f;
+      if (stick) {
         // Consume the stick here, before Android can synthesize D-pad font shortcuts.
         // Physical D-pad hats above and focused menu navigation still work.
-        if (app.mode.equals("reading") && app.controls != null
-            && !app.controls.controlsFocus && app.controls.dialog == null) {
+        if (reading()) {
           cancel();
           return true;
         }
