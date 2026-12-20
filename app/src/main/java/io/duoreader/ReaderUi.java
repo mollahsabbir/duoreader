@@ -29,7 +29,7 @@ public final class ReaderUi {
   public LinearLayout appearanceOverlay;
   public boolean controlsVisible;
   public boolean controlsFocus;
-  private Button fontQuick, sizeQuick, spacingQuick, marginQuick, matchQuick;
+  private Button libraryQuick, fontQuick, sizeQuick, spacingQuick, marginQuick, matchQuick;
   final ReaderFeedback feedback = new ReaderFeedback(this);
   FrameLayout dialogSurface;
   private PortraitHost dialogHost;
@@ -161,11 +161,21 @@ public final class ReaderUi {
     return b;
   }
 
-  void styleAppClose(Button button) {
-    int red = Color.luminance(surface()) < .2 ? 0xffef9a9a : 0xffa13b45;
+  Button libraryExit() {
+    Button b = button("Library", app::library);
+    b.setContentDescription("Return to library");
+    b.setPadding(dp(3), 0, dp(3), 0);
+    styleExit(b, "back", app.mode.equals("reading") ? app.pageColor() : surface());
+    return b;
+  }
+
+  private void styleExit(Button button, String symbol, int backgroundColor) {
+    int red = Color.luminance(backgroundColor) < .2 ? 0xffffa2a2 : 0xff982c37;
     button.setTextColor(red);
+    button.setCompoundDrawables(ReaderIcons.icon(symbol, red, dp(17)), null, null, null);
+    button.setCompoundDrawablePadding(dp(3));
     StateListDrawable background = new StateListDrawable();
-    int normal = blend(surface(), red, .07f), active = blend(surface(), red, .18f);
+    int normal = blend(backgroundColor, red, .07f), active = blend(backgroundColor, red, .18f);
     background.addState(new int[] {android.R.attr.state_pressed}, shape(active, red, 2));
     background.addState(new int[] {android.R.attr.state_focused}, shape(active, red, 2));
     background.addState(new int[] {}, shape(normal, translucent(red, 155), 1));
@@ -384,10 +394,15 @@ public final class ReaderUi {
 
   private Button libraryAction(LinearLayout toolbar, String label, String description, Runnable action) {
     Button button = button(label, action);
+    String icon = ReaderIcons.action(label);
+    if (icon != null) {
+      actionIcon(button, icon);
+      button.setCompoundDrawablePadding(dp(4));
+    }
     button.setSingleLine(true);
     button.setContentDescription(description);
     button.setMinWidth(dp(48));
-    button.setPadding(dp(7), 0, dp(7), 0);
+    button.setPadding(dp(5), 0, dp(5), 0);
     LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-2, dp(48));
     size.setMargins(dp(3), 0, 0, 0);
     toolbar.addView(button, size);
@@ -455,7 +470,8 @@ public final class ReaderUi {
     appearanceOverlay = column();
     appearanceOverlay.setPadding(dp(5), dp(5), dp(5), dp(14));
     LinearLayout navigation = row();
-    addWeighted(navigation, readerButton("Library", app::library));
+    libraryQuick = libraryExit();
+    addWeighted(navigation, libraryQuick);
     alignmentButtons.clear();
     String[] alignments = {"Left", "Justify", "Right"};
     for (int i = 0; i < alignments.length; i++) {
@@ -551,6 +567,7 @@ public final class ReaderUi {
 
   Button readerButton(String label, Runnable action) {
     Button b = button(label, action);
+    b.setPadding(dp(4), dp(1), dp(4), dp(1));
     overlayButtons.add(b);
     return b;
   }
@@ -566,11 +583,17 @@ public final class ReaderUi {
     readingStatus.setTextColor(app.paper == 2 ? 0xff9a9e94 : 0xff74796f);
     for (Button b : overlayButtons) {
       b.setTextColor(app.ink());
+      String icon = ReaderIcons.action(b.getText().toString());
+      if (icon != null) {
+        b.setCompoundDrawables(ReaderIcons.icon(icon, app.ink(), dp(17)), null, null, null);
+        b.setCompoundDrawablePadding(dp(3));
+      }
       b.setBackground(
           controlBackground(
               translucent(bg, 155), translucent(bg, 210), translucent(accent(), 100)));
     }
     if (appearanceOverlay != null) {
+      styleExit(libraryQuick, "back", bg);
       appearanceOverlay.setBackground(
           new GradientDrawable(
               GradientDrawable.Orientation.TOP_BOTTOM,
@@ -689,6 +712,7 @@ public final class ReaderUi {
     layout.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
     if (footer != null) layout.addView(footer, new LinearLayout.LayoutParams(-1, -2));
     Button close = button("Back", d::dismiss);
+    actionIcon(close, "back");
     LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, dp(43));
     bp.setMargins(0, dp(10), 0, 0);
     layout.addView(close, bp);
@@ -746,7 +770,7 @@ public final class ReaderUi {
     Button b = button(label, action);
     String icon = ReaderIcons.action(label);
     if (icon != null) actionIcon(b, icon);
-    if ("Close app".equals(label)) styleAppClose(b);
+    if ("Close app".equals(label)) styleExit(b, "power", surface());
     b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
     b.setMaxLines(3);
     b.setEllipsize(TextUtils.TruncateAt.END);
@@ -835,6 +859,7 @@ public final class ReaderUi {
         app.setLibrarySort(order);
       });
       Button choice = (Button) choices.getChildAt(choices.getChildCount() - 1);
+      actionIcon(choice, "sort");
       choice.setSelected(order == app.librarySort);
       if (choice.isSelected()) choice.setText("✓  " + order.label);
     }
@@ -1034,106 +1059,44 @@ public final class ReaderUi {
         });
   }
 
+  private void menuAction(LinearLayout body, String label, Runnable action) {
+    option(body, label, () -> {
+      if (dialog != null) dialog.dismiss();
+      action.run();
+    });
+  }
+
   public void readerMenu() {
-    if (!app.mode.equals("reading")) {
-      menu(
-          "Library",
-          new String[] {
-            "Choose default books folder",
-            "Preferences & appearance",
-            "Change collection icon",
-            "Refresh library",
-            "Continue reading",
-            "Button guide",
-            "Close app",
-            "Manage selected item",
-            "Create collection or document",
-            "Import files…",
-            "Sort books & collections"
-          },
-          i -> {
-            switch (i) {
-              case 0:
-                chooseFolder();
-                break;
-              case 1:
-                preferences();
-                break;
-              case 2:
-                collectionIcon();
-                break;
-              case 3:
-                app.loadFolder(app.folder);
-                break;
-              case 4:
-                continueReading();
-                break;
-              case 5:
-                guide();
-                break;
-              case 6:
-                app.close();
-                break;
-              case 7:
-                app.libraryManager.manage(app.selected);
-                break;
-              case 8:
-                app.libraryManager.createMenu();
-                break;
-              case 9:
-                if (app.bottom != null) app.bottom.importFiles();
-                break;
-              case 10:
-                sortLibrary();
-            }
-          });
-      return;
+    LinearLayout body = column();
+    boolean reading = app.mode.equals("reading");
+    if (reading) {
+      menuAction(body, "Bookmarks & notes  ·  " + app.marks.length(), this::annotations);
+      menuAction(body, "Select passage with buttons", this::passages);
+      menuAction(body, "English dictionary", this::dictionarySearch);
+      separator(body);
+      pageTurnOption(body);
+      rotationControls(body);
+      menuAction(body, "Advanced display settings", this::advancedDisplay);
+      menuAction(body, "Keybindings", this::keybindings);
+      menuAction(body, "Button guide", this::guide);
+    } else {
+      if (app.current != null || !app.prefs.getString("lastUri", "").isEmpty())
+        menuAction(body, "Continue reading", this::continueReading);
+      if (app.selected != null) {
+        Library.Entry selected = app.selected;
+        menuAction(body, "Manage selected item", () -> app.libraryManager.manage(selected));
+      }
+      menuAction(body, "Create collection or document", app.libraryManager::createMenu);
+      if (app.bottom != null) menuAction(body, "Import files…", app.bottom::importFiles);
+      separator(body);
+      menuAction(body, "Sort books & collections", this::sortLibrary);
+      menuAction(body, "Refresh library", () -> app.loadFolder(app.folder));
+      menuAction(body, "Choose default books folder", this::chooseFolder);
+      menuAction(body, "Preferences & appearance", this::preferences);
     }
-    LinearLayout readingMenu = column();
-    rotationControls(readingMenu);
-    pageTurnOption(readingMenu);
-    option(readingMenu, "Advanced display settings", this::advancedDisplay);
-    String[] readingChoices = {
-      "Bookmarks & notes  ·  " + app.marks.length(),
-      "Select passage with buttons",
-      "English dictionary",
-      "Keybindings",
-      "Button guide",
-      "Close app"
-    };
-    java.util.function.IntConsumer readingAction =
-        i -> {
-          switch (i) {
-            case 0:
-              annotations();
-              break;
-            case 1:
-              passages();
-              break;
-            case 2:
-              dictionarySearch();
-              break;
-            case 3:
-              keybindings();
-              break;
-            case 4:
-              guide();
-              break;
-            case 5:
-              app.close();
-          }
-        };
-    for (int i = 0; i < readingChoices.length; i++) {
-      final int index = i;
-      option(
-          readingMenu,
-          readingChoices[i],
-          () -> {
-            if (dialog != null) dialog.dismiss();
-            readingAction.accept(index);
-          });
-    }
-    showDialog("Reading desk", readingMenu);
+    separator(body);
+    menuAction(body, "Close app", app::close);
+    showDialog(reading ? "Reading desk" : "Library", body);
   }
 
   public void keybindings() {
@@ -1658,17 +1621,14 @@ public final class ReaderUi {
           app.appearance();
           preferences();
         });
-    Button awake =
-        button(
-            "Keep screens awake  ·  " + (app.awake ? "On" : "Off"),
-            () -> {
-              app.awake = !app.awake;
-              app.appearance();
-              preferences();
-            });
-    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(48));
-    p.setMargins(dp(2), dp(4), dp(2), dp(4));
-    body.addView(awake, p);
+    option(
+        body,
+        "Keep screens awake  ·  " + (app.awake ? "On" : "Off"),
+        () -> {
+          app.awake = !app.awake;
+          app.appearance();
+          preferences();
+        });
     option(
         body,
         "Brightness  ·  "
@@ -1682,7 +1642,6 @@ public final class ReaderUi {
                   app.appearance();
                   preferences();
                 }));
-    option(body, "Button guide", this::guide);
     showDialog("Preferences", body);
   }
 

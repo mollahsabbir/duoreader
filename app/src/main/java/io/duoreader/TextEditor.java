@@ -266,7 +266,7 @@ public final class TextEditor {
     LinearLayout body = ui.column();
     body.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
     LinearLayout navigation = ui.row();
-    ui.addWeighted(navigation, ui.button("Library", app::library));
+    ui.addWeighted(navigation, ui.libraryExit());
     ui.addWeighted(navigation, ui.button("Save", this::saveFile));
     if (DocumentFormat.of(app.current.name) == DocumentFormat.MARKDOWN)
       ui.addWeighted(

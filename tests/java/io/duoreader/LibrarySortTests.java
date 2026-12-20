@@ -118,6 +118,20 @@ public final class LibrarySortTests extends FeatureTest {
     check("R1 opens the same sort picker as the toolbar",
         app.controls.dialog != null && app.controls.findButton(app.controls.dialogSurface, LibrarySort.OPENED.label) != null);
     ui(() -> app.controls.dialog.dismiss());
+    android.widget.Button sort =
+        (android.widget.Button) app.controls.findButton(app.controls.root, "Sort");
+    check("Sort and Resume have toolbar icons", sort.getCompoundDrawables()[0] != null
+        && app.controls.resumeButton.getCompoundDrawables()[0] != null);
+    ui(() -> app.controls.readerMenu());
+    check("Library menu omits the reading guide",
+        app.controls.findButton(app.controls.dialogSurface, "Button guide") == null);
+    for (String label : new String[] {"Refresh library", "Sort books & collections",
+        "Manage selected item", "Import files…", "Close app"}) {
+      android.widget.Button item =
+          (android.widget.Button) app.controls.findButton(app.controls.dialogSurface, label);
+      check("Library menu icon for " + label, item != null && item.getCompoundDrawables()[0] != null);
+    }
+    ui(() -> app.controls.dialog.dismiss());
   }
 
   void exercise() throws Exception {

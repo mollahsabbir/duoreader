@@ -266,7 +266,7 @@ public final class ComicReader {
     overlay.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
     overlay.setBackground(ui.shape(ui.translucent(ui.shell(), 235), ui.line(), 1));
     LinearLayout top = ui.row();
-    ui.addWeighted(top, ui.button("Library", app::library));
+    ui.addWeighted(top, ui.libraryExit());
     ui.addWeighted(top, ui.button("Pages", this::pages));
     ui.addWeighted(top, ui.button("Menu", this::menu));
     overlay.addView(top);
