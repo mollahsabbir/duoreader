@@ -93,6 +93,24 @@ public final class NoteTests extends FeatureTest {
             });
         until(() -> field(app.controls.dialogSurface).getHeight() > 0, "keyboard layout");
         View enter = find(app.controls.dialogSurface, "Enter");
+        View a = find(app.controls.dialogSurface, "a");
+        View q = find(app.controls.dialogSurface, "q");
+        View z = find(app.controls.dialogSurface, "z");
+        View shift = find(app.controls.dialogSurface, "Shift");
+        View space = find(app.controls.dialogSurface, "Space");
+        check("Staggered QWERTY rows with Shift beside Z and a wide space bar at " + angle,
+            q.getLeft() < a.getLeft() && a.getLeft() < z.getLeft()
+                && shift.getParent() == z.getParent() && space.getWidth() > q.getWidth() * 3);
+        ui(() -> {
+          shift.performClick();
+          q.performClick();
+          q.performClick();
+          find(app.controls.dialogSurface, "#+=").performClick();
+          find(app.controls.dialogSurface, "@").performClick();
+          find(app.controls.dialogSurface, "ABC").performClick();
+        });
+        check("One-shot Shift and symbols preserve typed text at " + angle,
+            "Qq@".equals(field(app.controls.dialogSurface).getText().toString()));
         check(
             "Keyboard fits rotation " + angle,
             enter != null

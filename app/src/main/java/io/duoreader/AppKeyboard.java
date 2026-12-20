@@ -16,64 +16,79 @@ public final class AppKeyboard extends LinearLayout {
   private final Target target;
   private final boolean multiline;
   private final int preferredHeight;
-  private boolean caps;
-  private int symbolSet;
-  private final ArrayList<Button> letters = new ArrayList<>(), punctuation = new ArrayList<>();
+  private static final String[] QWERTY = {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"};
+  private static final String[] SYMBOLS = {"!@#$%^&*()", "-_=+[]{}\\|", ";:'\"<>/?~", "\u0060€£¥…—•"};
+  private final List<Button> characters = new ArrayList<>();
+  private final Button shift, symbols;
+  private boolean shifted, punctuation;
 
   public AppKeyboard(ReaderUi ui, Target target, boolean multiline) {
     super(ui.activity);
     this.target = target;
     this.multiline = multiline;
-    preferredHeight = ui.dp(252);
+    preferredHeight = ui.dp(222);
     setOrientation(VERTICAL);
-    for (String chars : new String[] {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm.,?"}) {
+    shift = ui.button("Shift", () -> {
+      shifted = !shifted;
+      punctuation = false;
+      updateKeys();
+    });
+    symbols = ui.button("#+=", () -> {
+      punctuation = !punctuation;
+      shifted = false;
+      updateKeys();
+    });
+    for (int i = 0; i < QWERTY.length; i++) {
       LinearLayout row = ui.row();
-      for (char ch : chars.toCharArray()) {
+      if (i == 2) inset(ui, row);
+      if (i == 3) addKey(ui, row, shift, 1.5f);
+      for (char ch : QWERTY[i].toCharArray()) {
         Button key = ui.button(String.valueOf(ch), () -> {});
-        key.setOnClickListener(v -> target.insert(key.getText().toString()));
-        letters.add(key);
-        addKey(ui, row, key);
+        key.setOnClickListener(v -> {
+          target.insert(key.getText().toString());
+          if (shifted) {
+            shifted = false;
+            updateKeys();
+          }
+        });
+        characters.add(key);
+        addKey(ui, row, key, 1);
       }
-      addView(row, new LinearLayout.LayoutParams(-1, 0, 1));
+      if (i == 2) inset(ui, row);
+      if (i == 3) {
+        Button delete = ui.button("⌫", target::erase);
+        delete.setContentDescription("Backspace");
+        addKey(ui, row, delete, 1.5f);
+      }
+      addView(row, new LayoutParams(-1, 0, 1));
     }
-    LinearLayout extra = ui.row();
-    for (char ch : "'\"!-:;()*/".toCharArray()) {
-      Button key = ui.button(String.valueOf(ch), () -> {});
-      key.setOnClickListener(v -> target.insert(key.getText().toString()));
-      punctuation.add(key);
-      addKey(ui, extra, key);
-    }
-    addView(extra, new LinearLayout.LayoutParams(-1, 0, 1));
     LinearLayout actions = ui.row();
-    addKey(
-        ui,
-        actions,
-        ui.button(
-            "Shift",
-            () -> {
-              caps = !caps;
-              for (Button key : letters) {
-                String label = key.getText().toString();
-                key.setText(caps ? label.toUpperCase(Locale.ROOT) : label.toLowerCase(Locale.ROOT));
-              }
-            }));
-    addKey(
-        ui,
-        actions,
-        ui.button(
-            "#+=",
-            () -> {
-              symbolSet = (symbolSet + 1) % 3;
-              String chars = new String[] {"'\"!-:;()*/", "#_[]{}<>`=", "~|+\\%@&$^:"}[symbolSet];
-              for (int i = 0; i < punctuation.size(); i++)
-                punctuation.get(i).setText(chars.substring(i, i + 1));
-            }));
-    addKey(ui, actions, ui.button("Space", () -> target.insert(" ")));
-    if (multiline) addKey(ui, actions, ui.button("Enter", () -> target.insert("\n")));
-    Button delete = ui.button("⌫", target::erase);
-    delete.setContentDescription("Backspace");
-    addKey(ui, actions, delete);
-    addView(actions, new LinearLayout.LayoutParams(-1, 0, 1));
+    addKey(ui, actions, symbols, 1.5f);
+    addKey(ui, actions, ui.button(",", () -> target.insert(",")), 1);
+    addKey(ui, actions, ui.button("Space", () -> target.insert(" ")), 4.5f);
+    addKey(ui, actions, ui.button(".", () -> target.insert(".")), 1);
+    if (multiline) addKey(ui, actions, ui.button("Enter", () -> target.insert("\n")), 2);
+    else {
+      addKey(ui, actions, ui.button("'", () -> target.insert("'")), 1);
+      addKey(ui, actions, ui.button("?", () -> target.insert("?")), 1);
+    }
+    addView(actions, new LayoutParams(-1, 0, 1));
+  }
+
+  private void inset(ReaderUi ui, LinearLayout row) {
+    row.addView(new Space(ui.activity), new LayoutParams(0, 0, .5f));
+  }
+
+  private void updateKeys() {
+    shift.setSelected(shifted);
+    symbols.setText(punctuation ? "ABC" : "#+=");
+    int index = 0;
+    for (int i = 0; i < QWERTY.length; i++) {
+      String labels = punctuation ? SYMBOLS[i] : QWERTY[i];
+      if (shifted) labels = i == 0 ? SYMBOLS[0] : QWERTY[i].toUpperCase(Locale.ROOT);
+      for (int j = 0; j < labels.length(); j++)
+        characters.get(index++).setText(labels.substring(j, j + 1));
+    }
   }
 
   @Override
@@ -87,18 +102,19 @@ public final class AppKeyboard extends LinearLayout {
     super.onMeasure(widthSpec, heightSpec);
   }
 
-  private void addKey(ReaderUi ui, LinearLayout row, Button key) {
+  private void addKey(ReaderUi ui, LinearLayout row, Button key, float weight) {
     key.setPadding(0, 0, 0, 0);
     key.setMinHeight(0);
     key.setMinimumHeight(0);
-    key.setTextSize(12);
-    LayoutParams params = new LayoutParams(0, -1, 1);
+    key.setSingleLine(true);
+    key.setTextSize(weight > 1 ? 12 : 15);
+    LayoutParams params = new LayoutParams(0, -1, weight);
     params.setMargins(ui.dp(1), ui.dp(1), ui.dp(1), ui.dp(1));
     row.addView(key, params);
   }
 
   void focusFirstKey() {
-    letters.get(0).requestFocusFromTouch();
+    characters.get(0).requestFocusFromTouch();
   }
 
   public boolean handle(KeyEvent event) {
