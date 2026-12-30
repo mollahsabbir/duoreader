@@ -43,6 +43,7 @@ Assert-NativeCommand 'Install instrumentation'
 $suites = @(
     @('DeviceTests','verification.json'), @('LibraryTests','library-verification.json'),
     @('LibrarySortTests','LibrarySortTests.json'),
+    @('CoverGridTests','CoverGridTests.json'),
     @('TouchNavigationTests','touch-verification.json'), @('RobustnessTests','robustness-verification.json'),
     @('OrientationProbe','orientation-verification.json'), @('UiBehaviorTests','ui-behavior-verification.json'),
     @('DisplayTests','DisplayTests.json'), @('AlignmentTests','AlignmentTests.json'),

@@ -12,6 +12,8 @@ public final class ReaderIcons {
     if (label.equals("Continue reading") || label.equals("Resume")) return "resume";
     if (label.equals("Sort") || label.startsWith("Sort books")) return "sort";
     if (label.equals("Menu")) return "menu";
+    if (label.equals("Switch to list")) return "contents";
+    if (label.equals("Switch to covers")) return "grid";
     if (label.equals("Close app")) return "power";
     if (label.equals("Back") || label.equals("Library")) return "back";
     if (label.equals("Open") || label.startsWith("Go to")) return "open";
@@ -91,7 +93,11 @@ public final class ReaderIcons {
       paint.setStrokeJoin(Paint.Join.ROUND);
       paint.setStrokeCap(Paint.Cap.ROUND);
       Path p = new Path();
-      if (kind.equals("resume")) {
+      if (kind.equals("grid")) {
+        for (int x : new int[] {3, 14})
+          for (int y : new int[] {3, 14})
+            canvas.drawRoundRect(x, y, x + 7, y + 7, 1, 1, paint);
+      } else if (kind.equals("resume")) {
         canvas.drawCircle(12, 12, 9, paint);
         paint.setStyle(Paint.Style.FILL);
         line(canvas, 10, 7, 17, 12, 10, 17, 10, 7);

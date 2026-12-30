@@ -63,7 +63,7 @@ public final class LibraryManagementTests extends FeatureTest {
 
   void longPress(String name) {
     ui(() -> {
-      ListView list = app.controls.list;
+      ListView list = (ListView) app.controls.list;
       int position = app.entries.indexOf(entry(name));
       View row = list.getChildAt(position - list.getFirstVisiblePosition());
       if (!list.getOnItemLongClickListener().onItemLongClick(

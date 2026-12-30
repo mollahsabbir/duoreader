@@ -48,7 +48,8 @@ public final class ReaderUi {
   private final ArrayList<Button> overlayButtons = new ArrayList<>();
   private final ArrayList<Button> alignmentButtons = new ArrayList<>();
   private final Runnable autoHide = this::hideControls;
-  public ListView list;
+  public AbsListView list;
+  private boolean builtGrid, previewHintShown;
   BookListAdapter adapter;
   TextView libraryStatus, pathLabel, readingStatus;
   Button resumeButton;
@@ -218,6 +219,7 @@ public final class ReaderUi {
     displayedDocument = app.current;
     if (!builtMode.equals(app.mode)
         || builtTheme != app.theme
+        || app.mode.equals("library") && builtGrid != app.coverGrid
         || documentChanged
         || builtCompact != compact) {
       feedback.dismiss();
@@ -237,6 +239,7 @@ public final class ReaderUi {
       builtMode = app.mode;
       builtTheme = app.theme;
       builtCompact = compact;
+      builtGrid = app.coverGrid;
       root.setBackgroundColor(shell());
       if (app.mode.equals("reading") && app.book != null) buildReader();
       else if (app.mode.equals("editing")) app.editor.buildControls(this);
@@ -272,11 +275,12 @@ public final class ReaderUi {
               : View.GONE);
       if (changed) {
         final ArrayList<Library.Entry> items = app.entries;
+        final AbsListView target = list;
         final int index = app.selectedIndex();
         if (index >= 0) list.setSelection(index);
         list.post(
             () -> {
-              if (items == app.entries && list != null) {
+              if (items == app.entries && list == target) {
                 if (index >= 0) {
                   list.setSelection(index);
                   if (dialog == null) list.requestFocusFromTouch();
@@ -304,13 +308,31 @@ public final class ReaderUi {
     toolbar.addView(pathLabel, new LinearLayout.LayoutParams(0, dp(48), 1));
     resumeButton = libraryAction(toolbar, "Resume", "Continue last book", this::continueReading);
     sortButton = libraryAction(toolbar, "Sort", "Sort books and collections", this::sortLibrary);
+    Button toggle = libraryAction(toolbar, "", builtGrid ? "Switch to list" : "Switch to covers",
+        () -> app.setCoverGrid(!app.coverGrid));
+    toggle.setPadding(dp(13), 0, dp(13), 0);
+    toggle.setCompoundDrawables(ReaderIcons.icon(builtGrid ? "contents" : "grid", ink(), dp(22)),
+        null, null, null);
+    toggle.setTooltipText(toggle.getContentDescription());
     libraryAction(toolbar, "+", "Create collection or document", app.libraryManager::createMenu);
     libraryAction(toolbar, "Menu", "Library menu", this::readerMenu);
     body.addView(toolbar);
-    list = new ListView(activity);
-    list.setDivider(new ColorDrawable(Color.TRANSPARENT));
-    list.setDividerHeight(dp(2));
-    list.setSelector(controlBackground());
+    if (builtGrid) {
+      GridView grid = new GridView(activity);
+      grid.setColumnWidth(dp(96));
+      grid.setNumColumns(GridView.AUTO_FIT);
+      grid.setHorizontalSpacing(dp(5));
+      grid.setVerticalSpacing(dp(5));
+      grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+      grid.setSelector(new ColorDrawable(Color.TRANSPARENT));
+      list = grid;
+    } else {
+      ListView rows = new ListView(activity);
+      rows.setDivider(new ColorDrawable(Color.TRANSPARENT));
+      rows.setDividerHeight(dp(2));
+      rows.setSelector(controlBackground());
+      list = rows;
+    }
     list.setPadding(dp(2), dp(2), dp(2), dp(2));
     list.setClipToPadding(false);
     list.setChoiceMode(ListView.CHOICE_MODE_NONE);
@@ -332,8 +354,14 @@ public final class ReaderUi {
     list.setOnItemClickListener((parentView, view, index, id) -> {
       Library.Entry entry = touchedEntry(view, index, id);
       if (entry != null) {
+        boolean select = builtGrid && !entry.folder
+            && (app.selected == null || !app.selected.uri.equals(entry.uri));
         preview(entry);
-        app.enter(entry);
+        if (!select) app.enter(entry);
+        else if (!previewHintShown) {
+          previewHintShown = true;
+          toast("Tap the selected cover again to open");
+        }
       }
     });
     list.setOnItemLongClickListener((parentView, view, index, id) -> {
@@ -1106,6 +1134,8 @@ public final class ReaderUi {
       if (app.bottom != null) menuAction(body, "Import files…", app.bottom::importFiles);
       separator(body);
       menuAction(body, "Sort books & collections", this::sortLibrary);
+      menuAction(body, app.coverGrid ? "Switch to list" : "Switch to covers",
+          () -> app.setCoverGrid(!app.coverGrid));
       menuAction(body, "Refresh library", () -> app.loadFolder(app.folder));
       menuAction(body, "Choose default books folder", this::chooseFolder);
       menuAction(body, "Preferences & appearance", this::preferences);
@@ -1933,6 +1963,22 @@ public final class ReaderUi {
       }
     } else {
       if (arrow) {
+        if (list instanceof GridView) {
+          if (!app.loadingFolder && !app.busy && !app.entries.isEmpty()) {
+            int index = app.selectedIndex(), columns = Math.max(1, ((GridView) list).getNumColumns());
+            int next = index;
+            if (key == KeyEvent.KEYCODE_DPAD_LEFT && index % columns > 0) next--;
+            if (key == KeyEvent.KEYCODE_DPAD_RIGHT && index % columns < columns - 1) next++;
+            if (key == KeyEvent.KEYCODE_DPAD_UP && index >= columns) next -= columns;
+            if (key == KeyEvent.KEYCODE_DPAD_DOWN && (index / columns + 1) * columns < app.entries.size())
+              next += columns;
+            next = Math.min(app.entries.size() - 1, next);
+            list.requestFocusFromTouch();
+            list.setSelection(next);
+            preview(app.entries.get(next));
+          }
+          return true;
+        }
         if (key == KeyEvent.KEYCODE_DPAD_LEFT) {
           if (event.getRepeatCount() == 0) {
             if (!app.folders.isEmpty()) app.parent();
@@ -1979,7 +2025,8 @@ public final class ReaderUi {
         if (event.getRepeatCount() == 0) sortLibrary();
         return true;
       }
-      if (key == KeyEvent.KEYCODE_BUTTON_A) {
+      if (key == KeyEvent.KEYCODE_BUTTON_A || key == KeyEvent.KEYCODE_DPAD_CENTER
+          || key == KeyEvent.KEYCODE_ENTER) {
         if (event.getRepeatCount() == 0 && !app.loadingFolder && !app.busy) {
           View focus = activity.getCurrentFocus();
           if (focus != null && focus != list && focus instanceof Button) focus.performClick();

@@ -1,14 +1,11 @@
 package io.duoreader;
 
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.net.Uri;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.ListView;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -46,16 +43,6 @@ public final class LibrarySortTests extends FeatureTest {
     until(() -> !app.loadingFolder && app.controls.list != null, "returned to library");
   }
 
-  private void capture(View view, String name) throws Exception {
-    Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
-    try (FileOutputStream out = app.openFileOutput(name + ".png", 0)) {
-      ui(() -> view.draw(new Canvas(bitmap)));
-      bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
-    } finally {
-      bitmap.recycle();
-    }
-  }
-
   private void measureBrowser() throws Exception {
     File shelf = new File(app.getCacheDir(), "Reading shelf");
     File guides = new File(shelf, "Field guides");
@@ -87,7 +74,7 @@ public final class LibrarySortTests extends FeatureTest {
       until(() -> (app.controls.root.getHeight() > app.controls.root.getWidth()) == portrait
           && app.controls.list.getChildCount() > 0, "rotated library");
       ui(() -> {
-        ListView list = app.controls.list;
+        ListView list = (ListView) app.controls.list;
         list.setSelectionFromTop(1, list.getChildAt(0).getHeight() + list.getDividerHeight());
         app.controls.preview(item("Field guides"));
       });
@@ -99,7 +86,7 @@ public final class LibrarySortTests extends FeatureTest {
       }
       final int[] rows = new int[1], smallest = {Integer.MAX_VALUE};
       ui(() -> {
-        ListView list = app.controls.list;
+        ListView list = (ListView) app.controls.list;
         for (int i = 0; i < list.getChildCount(); i++) {
           View row = list.getChildAt(i);
           if (row.getTop() >= list.getPaddingTop()

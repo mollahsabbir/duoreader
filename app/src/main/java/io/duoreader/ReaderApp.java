@@ -50,6 +50,7 @@ public final class ReaderApp extends Application {
   public ReadingBindings bindings;
   public BookStateStore stateStore;
   LibrarySort librarySort = LibrarySort.NAME;
+  boolean coverGrid;
   public MainActivity top;
   public ControlsActivity bottom;
   public ReaderUi controls;
@@ -130,6 +131,7 @@ public final class ReaderApp extends Application {
     stateStore = new BookStateStore(prefs);
     browserPrefs = getSharedPreferences("browser", MODE_PRIVATE);
     librarySort = LibrarySort.stored(browserPrefs.getString("sort", ""));
+    coverGrid = browserPrefs.getBoolean("coverGrid", false);
     collectionPrefs = getSharedPreferences("collections", MODE_PRIVATE);
     theme = prefs.getInt("theme", 2);
     paper = prefs.getInt("paper", 1);
@@ -295,6 +297,11 @@ public final class ReaderApp extends Application {
     int generation = ++previewGeneration;
     LibrarySort order = librarySort;
     TaskExecutors.cancel(previewTask, previews);
+    if (coverGrid && !entry.folder) {
+      selectedPreview = null;
+      previewLoading = false;
+      return;
+    }
     String key = entry.uri + ":" + entry.modified + ":" + entry.size;
     selectedPreview = previewCache.get(key);
     previewLoading = selectedPreview == null;
@@ -349,6 +356,14 @@ public final class ReaderApp extends Application {
     librarySort = order;
     browserPrefs.edit().putString("sort", order.name()).apply();
     loadFolder(folder);
+  }
+
+  void setCoverGrid(boolean covers) {
+    if (covers == coverGrid) return;
+    coverGrid = covers;
+    browserPrefs.edit().putBoolean("coverGrid", covers).apply();
+    if (mode.equals("library") && selected != null) requestPreview(selected);
+    changed();
   }
 
   public void loadFolder(String target) {
@@ -473,6 +488,7 @@ public final class ReaderApp extends Application {
     opened.modified = entry.modified;
     opened.size = entry.size;
     opened.cover = entry.cover;
+    opened.heroCover = entry.heroCover;
     final int width = topWidth,
         secondWidth = bottomWidth,
         imageHeight = Math.max(60, Math.min(topHeight, bottomHeight) - 20);

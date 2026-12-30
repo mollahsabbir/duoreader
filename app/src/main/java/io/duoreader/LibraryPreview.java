@@ -26,6 +26,10 @@ public final class LibraryPreview {
   }
 
   public static void draw(View view, Canvas canvas, ReaderApp app) {
+    if (app.coverGrid && app.selected != null && !app.selected.folder) {
+      CoverTile.drawCover(view, canvas, app, app.selected, false);
+      return;
+    }
     canvas.save();
     new LibraryPreview(view, canvas, app).draw();
     canvas.restore();

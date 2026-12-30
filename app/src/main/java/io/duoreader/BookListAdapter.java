@@ -19,7 +19,7 @@ final class BookListAdapter extends BaseAdapter {
     items = new ArrayList<>(entries);
   }
 
-  void refreshVisibleRows(ListView list) {
+  void refreshVisibleRows(AbsListView list) {
     if (list == null) return;
     // Covers, titles, progress and selection do not change the dataset. Updating
     // their bound views preserves ListView's pending pointer click and focus.
@@ -65,9 +65,15 @@ final class BookListAdapter extends BaseAdapter {
       empty.setLayoutParams(new AbsListView.LayoutParams(-1, 0));
       return empty;
     }
+    ui.app.requestCover(entry);
+    if (parent instanceof GridView) {
+      CoverTile tile = recycled instanceof CoverTile
+          ? (CoverTile) recycled : new CoverTile(ui.activity, ui.app);
+      tile.bind(entry);
+      return tile;
+    }
     Holder holder = recycled == null ? null : (Holder) recycled.getTag(R.id.book_row_holder);
     if (holder == null) holder = new Holder();
-    ui.app.requestCover(entry);
     holder.root.setTag(entry);
     holder.root.setActivated(ui.app.selected != null && ui.app.selected.uri.equals(entry.uri));
     holder.title.setText(ui.app.displayTitle(entry));

@@ -51,7 +51,11 @@ Uses both displays through standard Android APIs, with no launcher dependency.
   While browsing, Duo Reader watches for changes and also checks Android folder
   providers every ten seconds in case they skip notifications.
 - A chosen Android folder and its collections, book covers, excerpts and 81
-  theme-colored collection icons. Select a collection and press **Y** to browse
+  theme-colored collection icons. Switch between **List** and **Covers** using
+  the icon beside **Sort**. In Covers, tap a book to preview it on the large
+  display, then tap the selected cover to open it. The D-pad moves through
+  the grid, **A** opens and **B** goes back. The view is remembered.
+- Select a collection and press **Y** to browse
   ten themes by swipe or **L1/R1**. A missing icon displays as Folder.
 - Hold a library row or choose **Menu → Manage selected item** to rename, move
   or delete a book or collection, or change a collection icon. Renaming keeps

@@ -215,7 +215,7 @@ public final class TouchNavigationTests extends Instrumentation {
       ui(
           () -> {
             int index = app.selectedIndex();
-            ListView list = app.controls.list;
+            ListView list = (ListView) app.controls.list;
             View row = list.getChildAt(index - list.getFirstVisiblePosition());
             heldPoint[0] = 32 * app.controls.activity.getResources().getDisplayMetrics().density;
             heldPoint[1] = row.getTop() + row.getHeight() / 2f;

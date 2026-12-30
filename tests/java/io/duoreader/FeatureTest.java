@@ -42,6 +42,17 @@ abstract class FeatureTest extends Instrumentation {
     if (!passed) throw new AssertionError(label);
   }
 
+  void capture(android.view.View view, String name) throws Exception {
+    android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+        view.getWidth(), view.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+    try (FileOutputStream out = app.openFileOutput(name + ".png", 0)) {
+      ui(() -> view.draw(new android.graphics.Canvas(bitmap)));
+      bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+    } finally {
+      bitmap.recycle();
+    }
+  }
+
   abstract void exercise() throws Exception;
 
   public void onStart() {
