@@ -224,6 +224,7 @@ public final class Epub implements Closeable {
 
   private void parseNav(String path) throws Exception {
     Document doc = xml(bytes(path));
+    covers.navigation(path, doc);
     NodeList navs = doc.getElementsByTagNameNS("*", "nav");
     Element root = null;
     for (int i = 0; i < navs.getLength(); i++) {

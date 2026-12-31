@@ -91,6 +91,19 @@ final class TestCovers {
     expect(test, file, "A portrait scan immediately after a notice is a last resort", true);
     write(file, "", "", "", "", "<img src='../images/mark.jpg'/>");
     expect(test, file, "A small logo and a later illustration are not covers", false);
+    write(file, "", "", "", "", "<img src='../images/mark.jpg'/>" + IMAGE);
+    expect(test, file, "A rejected logo does not hide the jacket on the same opening page", true);
+    write(file, "", "", "", "", "<img role='presentation' src='../images/front%20art.jpg'/>");
+    expect(test, file, "Decorative opening images do not become covers", false);
+    write(file, "", "", "", "", "");
+    try (Epub book = new Epub(file)) {
+      EpubCover resolver = new EpubCover();
+      resolver.navigation("OEBPS/nav.xhtml", Epub.xml(("<nav xmlns:epub='http://www.idpf.org/2007/ops'>"
+          + "<a epub:type='cover' href='images/front%20art.jpg'>Jacket</a></nav>").getBytes("UTF-8")));
+      Bitmap cover = resolver.load(book, 128);
+      test.check("An EPUB 3 navigation landmark can identify the cover", cover != null);
+      if (cover != null) cover.recycle();
+    }
     write(file, "https://example.invalid/art.jpg", "", GUIDE,
         "<img src='//example.invalid/front.jpg'/>",
         String.join("", java.util.Collections.nCopies(10, "Long opening paragraph. ")) + IMAGE);

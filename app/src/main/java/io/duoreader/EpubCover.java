@@ -15,10 +15,10 @@ final class EpubCover {
   private static final int MAX_PAGE_BYTES = 128 * 1024;
   private static final Pattern PAGE = Pattern.compile("(?i)\\.(x?html?|svg|xml)$");
   private static final Pattern COVER_NAME =
-      Pattern.compile("(?i)^(front[-_]?)?cover([-_]?(image|page))?\\.(png|jpe?g|gif|webp|svg|x?html?)$");
+      Pattern.compile("(?i)^(front[-_ ]?)?cover([-_ ]?(image|page|art))?\\.(png|jpe?g|gif|webp|svg|x?html?)$");
   private static final Pattern NOTICE = Pattern.compile("(?i)(^|/)(notice|copyright|nav|toc)\\.x?html?$");
   private final Set<String> sources = new LinkedHashSet<>();
-  private String namedImage = "", namedPage = "", opening = "";
+  private String namedImage = "", namedPage = "", landmark = "", opening = "";
 
   private static boolean local(String href) {
     return !href.isEmpty() && href.length() <= 4096 && !href.startsWith("#")
@@ -62,8 +62,18 @@ final class EpubCover {
       if (type.equalsIgnoreCase("cover") || type.equalsIgnoreCase("other.ms-coverimage-standard"))
         add(link(opf, ref.getAttribute("href")));
     }
-    add(namedImage);
-    add(namedPage);
+  }
+
+  void navigation(String path, Document doc) {
+    NodeList links = doc.getElementsByTagNameNS("*", "a");
+    for (int i = 0; i < links.getLength(); i++) {
+      Element a = (Element) links.item(i);
+      String type = a.getAttributeNS("http://www.idpf.org/2007/ops", "type");
+      if (Arrays.asList(type.split("\\s+")).contains("cover")) {
+        landmark = link(path, a.getAttribute("href"));
+        if (!landmark.isEmpty()) return;
+      }
+    }
   }
 
   void openingPage(String path) {
@@ -73,12 +83,15 @@ final class EpubCover {
   Bitmap load(Epub book, int max) {
     if (max <= 0) return null;
     Set<String> tried = new HashSet<>();
-    for (String path : sources) {
+    Set<String> candidates = new LinkedHashSet<>(sources);
+    for (String path : new String[]{landmark, namedImage, namedPage})
+      if (candidates.size() < MAX_SOURCES && local(path)) candidates.add(path);
+    for (String path : candidates) {
       if (Thread.currentThread().isInterrupted()) return null;
       Bitmap bitmap = read(book, path, max, false, tried);
       if (bitmap != null) return bitmap;
     }
-    if (opening.isEmpty() || sources.contains(opening) || Thread.currentThread().isInterrupted())
+    if (opening.isEmpty() || candidates.contains(opening) || Thread.currentThread().isInterrupted())
       return null;
     return read(book, opening, max, true, tried);
   }
@@ -138,10 +151,12 @@ final class EpubCover {
         if (href == null) href = xml.getAttributeValue("http://www.w3.org/1999/xlink", "href");
       } else continue;
       if (href == null || !local(href.trim())) continue;
+      // An ornamental mark may precede the actual artwork on a scanned title page.
+      if (guess && ("presentation".equals(xml.getAttributeValue(null, "role"))
+          || "true".equals(xml.getAttributeValue(null, "aria-hidden")))) continue;
       Bitmap bitmap = image(book, link(page, href), max, guess, tried);
-      // Only an explicitly identified cover page warrants looking beyond the first image.
       images++;
-      if (bitmap != null || guess || images == 3 || tried.size() >= MAX_SOURCES) return bitmap;
+      if (bitmap != null || images == 3 || tried.size() >= MAX_SOURCES) return bitmap;
     }
     return null;
   }
