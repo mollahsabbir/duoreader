@@ -181,21 +181,14 @@ public final class LibraryRepository {
     }
     try (Epub book = new Epub(Library.cached(app, entry.uri, entry.modified, entry.size))) {
       if (Thread.currentThread().isInterrupted()) return result;
+      result.bitmap = book.cover(hero ? 640 : 176);
       if (!hero)
         result.metadata =
             new Metadata(
                 book.title.equals("Untitled") ? entry.title : book.title,
                 book.author,
                 book.description,
-                !book.coverPath.isEmpty());
-      result.bitmap = book.cover(hero ? 640 : 176);
-      if (result.metadata != null && result.bitmap == null)
-        result.metadata =
-            new Metadata(
-                book.title.equals("Untitled") ? entry.title : book.title,
-                book.author,
-                book.description,
-                false);
+                result.bitmap != null);
     } catch (Exception error) {
       result.error = error.getMessage() == null ? "Cannot read this EPUB" : error.getMessage();
     }

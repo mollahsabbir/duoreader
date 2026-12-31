@@ -565,9 +565,9 @@ public final class ReaderApp extends Application {
                 opened.title = candidate.title;
                 opened.author = candidate.author;
                 opened.description = candidate.description;
-                opened.hasCover = !candidate.coverPath.isEmpty();
                 opened.loaded = true;
                 if (opened.cover == null) opened.cover = candidate.cover(128);
+                opened.hasCover = opened.cover != null;
                 String key = key(opened.uri);
                 JSONArray restoredMarks = readMarks(opened);
                 Location restored =

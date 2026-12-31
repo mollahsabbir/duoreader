@@ -30,8 +30,7 @@ public final class CoverGridTests extends FeatureTest {
     new File(shelf, "Comics").mkdirs();
     for (String name : new String[]{"Egrets", "Forecast", "Gulls", "Hidden coast", "Iris", "Jetty"})
       Files.write(new File(shelf, name + ".txt").toPath(), new byte[]{65});
-    Files.copy(TestBooks.create(app).toPath(), new File(shelf, "Beacon.epub").toPath(),
-        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    TestCovers.prepare(this, new File(shelf, "Beacon.epub"));
     Files.copy(TestComics.zip(app).toPath(), new File(shelf, "Clouds.cbz").toPath(),
         java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     try {
@@ -43,7 +42,11 @@ public final class CoverGridTests extends FeatureTest {
       until(() -> !app.loadingFolder && app.entries.size() == 9 && app.controls.list instanceof GridView,
           "cover gallery");
       ui(() -> app.controls.preview(app.entries.get(1)));
-      until(() -> app.selected.heroCover != null && app.entries.get(2).cover != null, "book artwork");
+      until(() -> app.selected.heroCover != null && app.selected.cover != null
+          && app.entries.get(2).cover != null, "book artwork");
+      check("The path-based cover appears in both the gallery and large preview",
+          app.selected.hasCover && app.selected.cover.getWidth() == 176
+              && app.selected.heroCover.getWidth() == 320);
       check("Artwork replaces text previews in the saved gallery view",
           app.browserPrefs.getBoolean("coverGrid", false) && app.selectedPreview == null);
       Button toggle = (Button) app.controls.findButton(app.controls.root, "");

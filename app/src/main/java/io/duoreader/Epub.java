@@ -38,7 +38,8 @@ public final class Epub implements Closeable {
 
   public final ArrayList<Chapter> chapters = new ArrayList<>();
   public final ArrayList<Toc> toc = new ArrayList<>();
-  public String title = "Untitled", author = "Unknown author", description = "", coverPath = "";
+  public String title = "Untitled", author = "Unknown author", description = "";
+  private final EpubCover covers = new EpubCover();
   private final ZipFile zip;
   public final File file;
   private boolean closed;
@@ -107,16 +108,20 @@ public final class Epub implements Closeable {
   }
 
   public byte[] bytes(String path) throws IOException {
+    return bytes(path, 16 * 1024 * 1024);
+  }
+
+  byte[] bytes(String path, int limit) throws IOException {
     if (closed) throw new IOException("This book is closed");
     ZipEntry entry = zip.getEntry(path);
     if (entry == null) throw new IOException("Missing EPUB resource: " + path);
-    if (entry.getSize() > 16 * 1024 * 1024) throw new IOException("EPUB resource exceeds 16 MB");
+    if (entry.getSize() > limit) throw new IOException("EPUB resource exceeds size limit");
     try (InputStream in = zip.getInputStream(entry);
         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       byte[] buffer = new byte[8192];
       int n;
       while ((n = in.read(buffer)) != -1) {
-        if (out.size() + n > 16 * 1024 * 1024) throw new IOException("EPUB resource exceeds 16 MB");
+        if (out.size() + n > limit) throw new IOException("EPUB resource exceeds size limit");
         out.write(buffer, 0, n);
       }
       return out.toByteArray();
@@ -167,30 +172,28 @@ public final class Epub implements Closeable {
                 .toString(),
             8192);
     HashMap<String, Element> manifest = new HashMap<>();
-    String nav = "", ncx = "", coverId = "";
-    NodeList metas = packageDoc.getElementsByTagNameNS("*", "meta");
-    for (int i = 0; i < metas.getLength(); i++) {
-      Element e = (Element) metas.item(i);
-      if (e.getAttribute("name").equals("cover")) coverId = e.getAttribute("content");
-    }
+    String nav = "", ncx = "";
     NodeList items = packageDoc.getElementsByTagNameNS("*", "item");
     for (int i = 0; i < items.getLength(); i++) {
       Element e = (Element) items.item(i);
       manifest.put(e.getAttribute("id"), e);
-      String props = e.getAttribute("properties"), path = resolve(opf, e.getAttribute("href"));
-      if (Arrays.asList(props.split("\\s+")).contains("nav")) nav = path;
+      String path = resolve(opf, e.getAttribute("href"));
+      List<String> properties = Arrays.asList(e.getAttribute("properties").split("\\s+"));
+      if (properties.contains("nav")) nav = path;
       if (e.getAttribute("media-type").equals("application/x-dtbncx+xml")) ncx = path;
-      if (props.contains("cover-image") || e.getAttribute("id").equals(coverId)) coverPath = path;
+      covers.manifestItem(e, path, properties.contains("cover-image"));
     }
+    covers.metadata(opf, packageDoc, manifest);
     NodeList spine = packageDoc.getElementsByTagNameNS("*", "itemref");
     for (int i = 0; i < spine.getLength(); i++) {
       Element ref = (Element) spine.item(i), item = manifest.get(ref.getAttribute("idref"));
       if (item == null || ref.getAttribute("linear").equals("no")) continue;
       String media = item.getAttribute("media-type");
-      if (media.contains("html"))
-        chapters.add(
-            new Chapter(
-                resolve(opf, item.getAttribute("href")), "Section " + (chapters.size() + 1)));
+      if (media.contains("html")) {
+        String path = resolve(opf, item.getAttribute("href"));
+        chapters.add(new Chapter(path, "Section " + (chapters.size() + 1)));
+        if (!path.equals(nav)) covers.openingPage(path);
+      }
       if (chapters.size() > 2000) throw new IOException("EPUB contains too many sections");
     }
     if (chapters.isEmpty()) throw new IOException("No readable XHTML spine in this EPUB");
@@ -255,11 +258,7 @@ public final class Epub implements Closeable {
   }
 
   public Bitmap cover(int max) {
-    try {
-      return decode(bytes(coverPath), max, max * 2);
-    } catch (Exception e) {
-      return null;
-    }
+    return covers.load(this, max);
   }
 
   static Bitmap decode(byte[] data, int width, int height) {
