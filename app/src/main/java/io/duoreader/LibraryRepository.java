@@ -150,7 +150,7 @@ public final class LibraryRepository {
     Result result = new Result();
     if (DocumentFormat.of(entry.name).comic()) {
       try {
-        result.bitmap = ComicReader.cover(app, entry, hero ? 480 : 128);
+        result.bitmap = ComicReader.cover(app, entry, hero ? 960 : 240);
         result.metadata = new Metadata(entry.title, "", "", result.bitmap != null);
       } catch (IOException error) {
         result.error = error.getMessage();
@@ -170,7 +170,7 @@ public final class LibraryRepository {
                 book.author,
                 book.description,
                 !book.coverPath.isEmpty());
-      result.bitmap = book.cover(hero ? 480 : 128);
+      result.bitmap = book.cover(hero ? 640 : 176);
       if (result.metadata != null && result.bitmap == null)
         result.metadata =
             new Metadata(
