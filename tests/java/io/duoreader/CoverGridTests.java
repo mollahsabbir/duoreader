@@ -95,6 +95,7 @@ public final class CoverGridTests extends FeatureTest {
     String root = app.root, folder = app.folder;
     ArrayDeque<String> parents = new ArrayDeque<>(app.folders);
     boolean grid = app.coverGrid;
+    ShelfScale originalScale = app.shelfScale;
     ReadingScreens screens = app.screens;
     ReadingScreens.Other other = app.otherScreen;
     int rotation = app.rotation;
@@ -111,6 +112,7 @@ public final class CoverGridTests extends FeatureTest {
         app.applyLayout(ReadingScreens.BOTH, ReadingScreens.Other.BLACK,
             app.matchScreens, app.stackedReading, 90);
         app.setLibrarySort(LibrarySort.NAME);
+        app.setShelfScale(ShelfScale.HEIGHT);
         app.setRoot(Uri.fromFile(shelf).toString());
         app.setCoverGrid(true);
       });
@@ -124,6 +126,24 @@ public final class CoverGridTests extends FeatureTest {
               && app.selected.heroCover.getWidth() == 320);
       check("Artwork replaces text previews in the saved gallery view",
           app.browserPrefs.getBoolean("coverGrid", false) && app.selectedPreview == null);
+      check("Unknown sizing uses the original full-height default",
+          ShelfScale.stored("unknown") == ShelfScale.HEIGHT);
+      check("Fit and fill preserve proportions and stretch uses both edges",
+          ShelfScale.FIT.bounds(200, 300, 1).equals(new RectF(0, 50, 200, 250))
+              && ShelfScale.FILL.bounds(200, 300, .5f).equals(new RectF(0, -50, 200, 350))
+              && ShelfScale.HEIGHT.bounds(200, 300, .5f).equals(new RectF(25, 0, 175, 300))
+              && ShelfScale.STRETCH.bounds(200, 300, .5f).equals(new RectF(0, 0, 200, 300)));
+      ui(() -> app.controls.preferences());
+      for (ShelfScale scale : new ShelfScale[]{ShelfScale.STRETCH, ShelfScale.FILL,
+          ShelfScale.FIT, ShelfScale.HEIGHT}) {
+        View option = app.controls.findButton(app.controls.dialogSurface, scale.label);
+        ui(option::performClick);
+        check(scale.label + " is selected and saved", option.isSelected()
+            && app.shelfScale == scale
+            && scale.name().equals(app.browserPrefs.getString("shelfScale", "")));
+      }
+      capture(app.controls.dialogSurface, "cover-options");
+      ui(() -> app.controls.dialog.dismiss());
       Button toggle = action("Switch to list");
       check("The toolbar offers a visible return to list view",
           toggle.getContentDescription().equals("Switch to list")
@@ -170,6 +190,8 @@ public final class CoverGridTests extends FeatureTest {
       until(() -> app.selected.heroCover != null
           && app.entries.subList(0, 9).stream().allMatch(entry -> entry.cover != null), "comic covers");
       check("Square and narrow covers have equal backdrops", jacket(2).equals(jacket(3)));
+      Rect rect = jacket(2);
+      check("Shelf jackets use a two-to-three ratio", Math.abs(rect.width() * 3 - rect.height() * 2) <= 5);
       check("Compact header identifies the folder and counts books",
           "Comics".contentEquals(app.controls.pathLabel.getText())
               && "10 books".contentEquals(app.controls.libraryStatus.getText()));
@@ -211,6 +233,7 @@ public final class CoverGridTests extends FeatureTest {
         app.library();
         app.applyLayout(screens, other, app.matchScreens, app.stackedReading, rotation);
         app.setCoverGrid(grid);
+        app.setShelfScale(originalScale);
         app.setLibrarySort(order);
         app.setRoot(root);
         app.folders.clear();

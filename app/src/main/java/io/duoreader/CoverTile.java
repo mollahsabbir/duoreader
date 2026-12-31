@@ -56,12 +56,12 @@ final class CoverTile extends View {
     Bitmap image = book.heroCover != null ? book.heroCover : book.cover;
     float d = view.getResources().getDisplayMetrics().density;
     float w = view.getWidth(), h = view.getHeight();
-    float ratio = image == null ? .69f : image.getWidth() / (float) image.getHeight();
+    float ratio = image == null ? 2f / 3 : image.getWidth() / (float) image.getHeight();
     float width, height;
     if (view instanceof CoverTile) {
       // Reserve room for the outline. The frame must not resize when artwork loads.
-      width = Math.min(w - 8 * d, (h - 8 * d) * .69f);
-      height = Math.min(h - 8 * d, width * 1.5f);
+      width = Math.min(w - 8 * d, (h - 8 * d) * 2 / 3);
+      height = width * 1.5f;
     } else {
       width = Math.min(w, h * ratio);
       height = width / ratio;
@@ -71,17 +71,19 @@ final class CoverTile extends View {
     canvas.translate((w - width) / 2, (h - height) / 2);
     if (view instanceof CoverTile) ((CoverTile) view).frame(canvas, width, height, d);
     if (image != null) {
-      float left = (width - height * ratio) / 2;
-      canvas.drawBitmap(image, null, new RectF(left, 0, width - left, height),
+      ShelfScale scale = view instanceof CoverTile ? app.shelfScale : ShelfScale.FIT;
+      canvas.drawBitmap(image, null, scale.bounds(width, height, ratio),
           new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+    } else if (!book.folder) {
+      TitleCover.draw(canvas, width, app.displayTitle(book), book);
     } else {
       Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-      paint.setColor(book.folder ? theme.soft : theme.surface);
+      paint.setColor(theme.soft);
       canvas.drawRect(0, 0, width, height, paint);
       paint.setColor(theme.accent);
       canvas.drawRect(0, 0, width, height * .024f, paint);
       int size = (int) (width * .41f);
-      String icon = book.folder ? app.collectionIcon(book.uri) : "book";
+      String icon = app.collectionIcon(book.uri);
       Drawable art = CollectionIcons.icon(view.getContext(), icon, theme, size);
       int x = (int) ((width - size) / 2), y = (int) (height * .18f);
       art.setBounds(x, y, x + size, y + size);
@@ -89,7 +91,7 @@ final class CoverTile extends View {
       TextPaint ink = new TextPaint(Paint.ANTI_ALIAS_FLAG);
       ink.setTextSize(Math.min(34 * d, width * .126f));
       ink.setColor(theme.ink);
-      ink.setTypeface(Typeface.create(book.folder ? "sans-serif-medium" : "serif", 0));
+      ink.setTypeface(Typeface.create("sans-serif-medium", 0));
       String title = app.displayTitle(book);
       StaticLayout label = StaticLayout.Builder.obtain(title, 0, title.length(), ink,
           Math.max(1, (int) (width * .86f))).setAlignment(Layout.Alignment.ALIGN_CENTER)

@@ -1746,6 +1746,21 @@ public final class ReaderUi {
       choice.setSelected(app.coverGrid == covers);
       addWeighted(views, choice);
     }
+    LinearLayout sizing = ScreenLayoutPanel.section(this, body, "Shelf covers  ·  2:3");
+    TextView hint = text(app.shelfScale.hint, 12, muted());
+    hint.setPadding(dp(5), dp(2), dp(5), dp(7));
+    for (ShelfScale scale : ShelfScale.values()) {
+      Button choice = button(scale.label, () -> {
+        app.setShelfScale(scale);
+        hint.setText(scale.hint);
+        for (int i = 0; i < sizing.getChildCount(); i++)
+          sizing.getChildAt(i).setSelected(i == scale.ordinal());
+      });
+      choice.setTooltipText(scale.hint);
+      choice.setSelected(app.shelfScale == scale);
+      addWeighted(sizing, choice);
+    }
+    body.addView(hint);
     option(body, "Library theme  ·  " + ReaderApp.THEMES[app.theme], this::libraryThemes);
     separator(body);
     option(

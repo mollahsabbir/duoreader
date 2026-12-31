@@ -54,6 +54,7 @@ public final class ReaderApp extends Application {
   public BookStateStore stateStore;
   LibrarySort librarySort = LibrarySort.NAME;
   boolean coverGrid;
+  ShelfScale shelfScale = ShelfScale.HEIGHT;
   public MainActivity top;
   public ControlsActivity bottom;
   public ReaderUi controls;
@@ -140,6 +141,7 @@ public final class ReaderApp extends Application {
     browserPrefs = getSharedPreferences("browser", MODE_PRIVATE);
     librarySort = LibrarySort.stored(browserPrefs.getString("sort", ""));
     coverGrid = browserPrefs.getBoolean("coverGrid", false);
+    shelfScale = ShelfScale.stored(browserPrefs.getString("shelfScale", ""));
     collectionPrefs = getSharedPreferences("collections", MODE_PRIVATE);
     theme = prefs.getInt("theme", 2);
     paper = prefs.getInt("paper", 1);
@@ -407,6 +409,13 @@ public final class ReaderApp extends Application {
     librarySort = order;
     browserPrefs.edit().putString("sort", order.name()).apply();
     loadFolder(folder);
+  }
+
+  void setShelfScale(ShelfScale scale) {
+    if (shelfScale == scale) return;
+    shelfScale = scale;
+    browserPrefs.edit().putString("shelfScale", scale.name()).apply();
+    changed();
   }
 
   void setCoverGrid(boolean covers) {
