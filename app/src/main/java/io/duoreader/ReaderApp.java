@@ -49,7 +49,7 @@ public final class ReaderApp extends Application {
   public final ReaderInput.Controller controller = new ReaderInput.Controller(this);
   public android.content.SharedPreferences prefs;
   public android.content.SharedPreferences browserPrefs, collectionPrefs;
-  public ReadingBindings bindings;
+  public ReadingBindings bindings, comicBindings;
   public BookStateStore stateStore;
   LibrarySort librarySort = LibrarySort.NAME;
   boolean coverGrid;
@@ -134,6 +134,7 @@ public final class ReaderApp extends Application {
     super.onCreate();
     prefs = getSharedPreferences("reader", MODE_PRIVATE);
     bindings = new ReadingBindings(prefs);
+    comicBindings = new ReadingBindings(prefs, true);
     stateStore = new BookStateStore(prefs);
     browserPrefs = getSharedPreferences("browser", MODE_PRIVATE);
     librarySort = LibrarySort.stored(browserPrefs.getString("sort", ""));
@@ -914,6 +915,7 @@ public final class ReaderApp extends Application {
   }
 
   public void library() {
+    controller.cancel();
     endSelections();
     turns.cancel();
     comics.suspend();

@@ -135,6 +135,7 @@ public final class ComicReader {
   }
 
   void clear() {
+    controlsFocused = false;
     ++generation;
     TaskExecutors.cancel(decodeTask, decoder);
     app.main.removeCallbacks(hideControls);
@@ -299,15 +300,18 @@ public final class ComicReader {
     else scheduleHide();
   }
 
-  private void scheduleHide() {
+  void scheduleHide() {
     app.main.removeCallbacks(hideControls);
     app.main.postDelayed(hideControls, 4000);
   }
 
   void toggleControls() {
     if (overlay == null) return;
-    overlay.setVisibility(overlay.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
-    scheduleHide();
+    if (overlay.getVisibility() == View.VISIBLE) closeControls();
+    else {
+      overlay.setVisibility(View.VISIBLE);
+      scheduleHide();
+    }
   }
 
   void turn(int direction) {
@@ -359,7 +363,7 @@ public final class ComicReader {
         });
   }
 
-  private void menu() {
+  void menu() {
     ReaderUi ui = app.controls;
     LinearLayout body = ui.column();
     ui.indexOption(body);
@@ -367,6 +371,7 @@ public final class ComicReader {
     ui.menuAction(body, (marked ? "Remove bookmark · page " : "Bookmark page ") + (index + 1),
         app::bookmark);
     ui.option(body, "Screen layout", ui::screenLayout);
+    ui.option(body, "Reading buttons", ui::keybindings);
     ui.option(
         body,
         "Page color",
@@ -380,44 +385,22 @@ public final class ComicReader {
     ui.showDialog("Comic", body);
   }
 
-  boolean handle(KeyEvent event) {
-    int key = event.getKeyCode();
-    boolean arrow = key >= KeyEvent.KEYCODE_DPAD_UP && key <= KeyEvent.KEYCODE_DPAD_RIGHT;
-    if (controlsFocused && overlay != null && overlay.getVisibility() == View.VISIBLE && arrow) {
-      scheduleHide();
-      return false;
-    }
-    boolean action =
-        key == KeyEvent.KEYCODE_DPAD_LEFT
-            || key == KeyEvent.KEYCODE_DPAD_RIGHT
-            || key == KeyEvent.KEYCODE_BUTTON_L1
-            || key == KeyEvent.KEYCODE_BUTTON_R1
-            || key == KeyEvent.KEYCODE_BUTTON_A
-            || key == KeyEvent.KEYCODE_BUTTON_B
-            || key == KeyEvent.KEYCODE_BACK
-            || key == KeyEvent.KEYCODE_BUTTON_START
-            || key == KeyEvent.KEYCODE_BUTTON_X;
-    if (!action) return false;
-    if (event.getAction() == KeyEvent.ACTION_DOWN) {
-      if (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_BUTTON_B) {
-        if (controlsFocused) hideControls.run();
-        else app.library();
-      } else if (key == KeyEvent.KEYCODE_BUTTON_START || key == KeyEvent.KEYCODE_BUTTON_X) menu();
-      else if (key == KeyEvent.KEYCODE_BUTTON_A) {
-        if (controlsFocused && overlay != null && overlay.getVisibility() == View.VISIBLE) {
-          View focused = app.controls.activity.getCurrentFocus();
-          if (focused != null) focused.performClick();
-        } else {
-          if (overlay != null) {
-            overlay.setVisibility(View.VISIBLE);
-            overlay.requestFocus(View.FOCUS_FORWARD);
-            controlsFocused = true;
-            scheduleHide();
-          }
-        }
-      } else turn(key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
-    }
-    return true;
+  void focusControls() {
+    if (overlay == null) return;
+    overlay.setVisibility(View.VISIBLE);
+    View pages = app.controls.findButton(overlay, "Pages");
+    if (pages != null) pages.requestFocusFromTouch();
+    controlsFocused = true;
+    scheduleHide();
+  }
+
+  void resetZoom() {
+    if (upperView != null) upperView.resetViewport();
+    if (lowerView != null) lowerView.resetViewport();
+  }
+
+  boolean focused() {
+    return controlsFocused && overlay != null && overlay.getVisibility() == View.VISIBLE;
   }
 
   void closeControls() {
@@ -441,6 +424,7 @@ public final class ComicReader {
   }
 
   void suspend() {
+    closeControls();
     ++generation;
     TaskExecutors.cancel(decodeTask, decoder);
     app.main.removeCallbacks(hideControls);

@@ -34,7 +34,7 @@ public final class ReaderIcons {
     if (label.equals("Highlights")) return "highlight";
     if (label.equals("Browse other screen")) return "display";
     if (label.startsWith("Select passage")) return "select-all";
-    if (label.startsWith("Keybindings")) return "keys";
+    if (label.startsWith("Reading buttons")) return "keys";
     if (label.equals("Button guide")) return "help";
     if (label.startsWith("Save")) return "save";
     if (label.equals("Contents") || label.equals("Pages")) return "contents";

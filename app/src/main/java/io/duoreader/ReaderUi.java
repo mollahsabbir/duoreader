@@ -747,13 +747,7 @@ public final class ReaderUi {
     app.turns.cancel();
     app.endSelections();
     if (dialog != null) dialog.dismiss();
-    Dialog d =
-        new Dialog(activity) {
-          @Override
-          public boolean dispatchKeyEvent(KeyEvent event) {
-            return super.dispatchKeyEvent(ReaderInput.orient(event, app.rotation));
-          }
-        };
+    Dialog d = controllerDialog();
     d.requestWindowFeature(Window.FEATURE_NO_TITLE);
     LinearLayout layout = column();
     layout.setPadding(dp(16), dp(13), dp(16), dp(12));
@@ -803,7 +797,7 @@ public final class ReaderUi {
             return true;
           }
           if (key == KeyEvent.KEYCODE_BUTTON_A) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
               View f = d.getCurrentFocus();
               if (f != null) f.performClick();
             }
@@ -1058,13 +1052,7 @@ public final class ReaderUi {
     help.setGravity(Gravity.CENTER);
     help.setPadding(0, dp(8), 0, 0);
     body.addView(help);
-    Dialog picker =
-        new Dialog(activity) {
-          @Override
-          public boolean dispatchKeyEvent(KeyEvent event) {
-            return super.dispatchKeyEvent(ReaderInput.orient(event, app.rotation));
-          }
-        };
+    Dialog picker = controllerDialog();
     picker.requestWindowFeature(Window.FEATURE_NO_TITLE);
     FrameLayout surface = new FrameLayout(activity);
     surface.addView(body, new FrameLayout.LayoutParams(-1, -1));
@@ -1152,7 +1140,7 @@ public final class ReaderUi {
       menuAction(body, "Screen layout", this::screenLayout);
       menuAction(body, "Text size by screen", this::advancedDisplay);
       menuAction(body, "Preferences", this::preferences);
-      menuAction(body, "Keybindings", this::keybindings);
+      menuAction(body, "Reading buttons", this::keybindings);
       menuAction(body, "Button guide", this::guide);
     } else {
       if (app.current != null || !app.prefs.getString("lastUri", "").isEmpty())
@@ -1178,16 +1166,23 @@ public final class ReaderUi {
   }
 
   public void keybindings() {
-    keybindings(-1);
+    keybindings(app.mode.equals("comic") ? app.comicBindings : app.bindings, -1);
   }
 
-  void keybindings(int selected) {
+  void keybindings(ReadingBindings bindings, int selected) {
     LinearLayout body = column();
+    LinearLayout profiles = row();
+    for (ReadingBindings profile : new ReadingBindings[]{app.bindings, app.comicBindings}) {
+      Button choice = button(profile.comic ? "Comics" : "Books", () -> keybindings(profile, -1));
+      choice.setSelected(bindings == profile);
+      addWeighted(profiles, choice);
+    }
+    body.addView(profiles);
     TextView hint =
         text(
-            "Reading shortcuts · directions follow your portrait grip.\n"
-                + "Menus keep D-pad + A to select and B to go back. Start always opens the reading"
-                + " menu; Android Back always goes back.",
+            "The D-pad rotates with the screen. Left and right turn pages."
+                + (bindings.comic ? " Up and down also turn pages." : " Up and down adjust text size.")
+                + "\nStart opens the menu. In menus, A selects and B goes back.",
             13,
             muted());
     hint.setPadding(dp(3), 0, dp(3), dp(12));
@@ -1197,11 +1192,11 @@ public final class ReaderUi {
       final int index = i, key = ReadingBindings.KEYS[i];
       Button b =
           button(
-              ReadingBindings.LABELS[i] + "  ·  " + app.bindings.get(key).label,
-              () -> bindingPicker(index));
+              ReadingBindings.LABELS[i] + "  ·  " + bindings.get(key).label,
+              () -> bindingPicker(bindings, index));
       b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
       b.setContentDescription(
-          ReadingBindings.LABELS[i] + ", " + app.bindings.get(key).label + ", change shortcut");
+          ReadingBindings.LABELS[i] + ", " + bindings.get(key).label + ", change shortcut");
       LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
       p.setMargins(dp(2), dp(3), dp(2), dp(3));
       body.addView(b, p);
@@ -1209,33 +1204,33 @@ public final class ReaderUi {
     }
     option(
         body,
-        "Restore default keybindings",
+        bindings.comic ? "Reset comic buttons" : "Reset book buttons",
         () -> {
-          if (app.bindings.reset()) {
-            toast("Default reading shortcuts restored");
-            keybindings();
-          } else toast("Could not save keybindings");
+          bindings.reset();
+          keybindings(bindings, -1);
+          toast("Default buttons restored");
         });
-    showDialog("Keybindings", body);
+    showDialog("Reading buttons", body);
     if (focus != null) {
       final Button target = focus;
       target.post(() -> target.requestFocusFromTouch());
     }
   }
 
-  void bindingPicker(int index) {
+  void bindingPicker(ReadingBindings bindings, int index) {
     LinearLayout body = column();
     int key = ReadingBindings.KEYS[index];
     Button focus = null;
     for (ReadingBindings.Action action : ReadingBindings.Action.values()) {
-      boolean selected = app.bindings.get(key) == action;
+      if (!bindings.supports(action)) continue;
+      boolean selected = bindings.get(key) == action;
       Button b =
           button(
               (selected ? "✓  " : "") + action.label,
               () -> {
-                if (app.bindings.set(key, action)) {
+                if (bindings.set(key, action)) {
+                  keybindings(bindings, index);
                   toast(ReadingBindings.LABELS[index] + " · " + action.label);
-                  keybindings(index);
                 } else toast("Could not save keybinding");
               });
       b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -1287,10 +1282,19 @@ public final class ReaderUi {
   void readingAction(ReadingBindings.Action action) {
     switch (action) {
       case PREVIOUS:
-        app.turn(-1);
-        break;
       case NEXT:
-        app.turn(1);
+        int step = action == ReadingBindings.Action.NEXT ? 1 : -1;
+        if (app.mode.equals("comic")) app.comics.turn(step);
+        else app.turn(step);
+        break;
+      case LAYOUT:
+        screenLayout();
+        break;
+      case PAGES:
+        app.comics.pages();
+        break;
+      case FIT:
+        app.comics.resetZoom();
         break;
       case FONT_UP:
         fontStep(1);
@@ -1309,10 +1313,12 @@ public final class ReaderUi {
         toast(ReaderApp.FONTS[app.font]);
         break;
       case CONTROLS:
-        focusReadingControls();
+        if (app.mode.equals("comic")) app.comics.focusControls();
+        else focusReadingControls();
         break;
       case MENU:
-        readerMenu();
+        if (app.mode.equals("comic")) app.comics.menu();
+        else readerMenu();
         break;
       case BOOKMARK:
         app.bookmarkSmallPage();
@@ -1340,9 +1346,9 @@ public final class ReaderUi {
           toast("Page size options use both screens");
           break;
         }
-        app.matchScreens = !app.matchScreens;
-        app.appearance();
-        toast(app.matchScreens ? "Equal page areas" : "Full screens");
+        app.applyLayout(app.screens, app.otherScreen, !app.matchScreens, app.stackedReading,
+            app.rotation);
+        toast(app.matchScreens ? "Same page shape" : "Fill each screen");
         break;
       case LIBRARY:
         app.library();
@@ -1687,6 +1693,7 @@ public final class ReaderUi {
         + "  ·  " + app.rotation + "°", 12, muted());
     summary.setPadding(dp(5), dp(1), dp(5), dp(9));
     body.addView(summary);
+    option(body, "Reading buttons", this::keybindings);
     option(body, "Text size by screen", this::advancedDisplay);
     LinearLayout views = ScreenLayoutPanel.section(this, body, "Library view");
     for (boolean covers : new boolean[]{false, true}) {
@@ -1877,8 +1884,8 @@ public final class ReaderUi {
           .append('\n');
     keys.append(
         "\n"
-            + "Change these in Reading menu > Keybindings. Hold font-size or page-turn shortcuts to"
-            + " repeat. Start always opens the menu; Android Back always goes back. D-pad Center"
+            + "Change these in Preferences → Reading buttons. D-pad left and right turn pages,"
+            + " up and down change text size. Start opens the menu. D-pad Center"
             + " always focuses reading controls.\n\n"
             + "MENUS & FOCUSED CONTROLS\n"
             + "D-pad + A · Navigate and activate\n"
@@ -1942,7 +1949,8 @@ public final class ReaderUi {
             return true;
           }
           if (key == KeyEvent.KEYCODE_BUTTON_A) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && input.getCurrentFocus() != null)
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
+                && input.getCurrentFocus() != null)
               input.getCurrentFocus().performClick();
             return true;
           }
@@ -1951,9 +1959,25 @@ public final class ReaderUi {
     keys.post(() -> keys.requestFocus(View.FOCUS_FORWARD));
   }
 
+  private Dialog controllerDialog() {
+    return new Dialog(activity) {
+      @Override
+      public boolean dispatchKeyEvent(KeyEvent event) {
+        event = ReaderInput.orient(event, app.rotation);
+        if (getCurrentFocus() instanceof Button && ReaderInput.moveFocus(dialogSurface, event))
+          return true;
+        return super.dispatchKeyEvent(event);
+      }
+
+      @Override
+      public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        return app.controller.motion(event) || super.dispatchGenericMotionEvent(event);
+      }
+    };
+  }
+
   public boolean handleKey(KeyEvent event) {
     if (app.mode.equals("editing") && dialog == null) return app.editor.handle(event);
-    if (app.mode.equals("comic") && dialog == null) return app.comics.handle(event);
     int key = event.getKeyCode();
     if (dialog != null && dialog.isShowing()) {
       // Gamepad events may be routed to the upper activity; deliver to the lower dialog.
@@ -1978,13 +2002,15 @@ public final class ReaderUi {
       return true;
     }
     if (key == KeyEvent.KEYCODE_BUTTON_START) {
-      if (event.getRepeatCount() == 0) readerMenu();
+      if (event.getRepeatCount() == 0) readingAction(ReadingBindings.Action.MENU);
       return true;
     }
-    if (app.mode.equals("reading")) {
-      if (controlsFocus) {
-        scheduleHide();
-        if (arrow) return false;
+    if (app.readingDocument()) {
+      boolean comic = app.mode.equals("comic");
+      if (comic ? app.comics.focused() : controlsFocus) {
+        if (comic) app.comics.scheduleHide();
+        else scheduleHide();
+        if (arrow) return ReaderInput.moveFocus(root, event);
         if (key == KeyEvent.KEYCODE_BUTTON_B) {
           if (event.getRepeatCount() == 0) back();
           return true;
@@ -2000,12 +2026,22 @@ public final class ReaderUi {
         }
       }
       if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) {
-        if (event.getRepeatCount() == 0) focusReadingControls();
+        if (event.getRepeatCount() == 0) readingAction(ReadingBindings.Action.CONTROLS);
         return true;
       }
-      if (app.bindings.contains(key)) {
-        ReadingBindings.Action action = app.bindings.get(key);
-        if (event.getRepeatCount() == 0 || action.repeatable) readingAction(action);
+      if (arrow) {
+        if (key == KeyEvent.KEYCODE_DPAD_LEFT) readingAction(ReadingBindings.Action.PREVIOUS);
+        else if (key == KeyEvent.KEYCODE_DPAD_RIGHT) readingAction(ReadingBindings.Action.NEXT);
+        else if (!comic) fontStep(key == KeyEvent.KEYCODE_DPAD_UP ? 1 : -1);
+        else app.comics.turn(key == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
+        return true;
+      }
+      ReadingBindings profile = comic ? app.comicBindings : app.bindings;
+      if (profile.contains(key)) {
+        ReadingBindings.Action action = profile.get(key);
+        // A held confirmation must not skip the first page after opening a book.
+        if (event.getRepeatCount() == 0 || action.repeatable && key != KeyEvent.KEYCODE_BUTTON_A)
+          readingAction(action);
         return true;
       }
     } else {
@@ -2053,11 +2089,11 @@ public final class ReaderUi {
         return true;
       }
       if (key == KeyEvent.KEYCODE_BUTTON_B) {
-        back();
+        if (event.getRepeatCount() == 0) back();
         return true;
       }
       if (key == KeyEvent.KEYCODE_BUTTON_X) {
-        readerMenu();
+        if (event.getRepeatCount() == 0) readerMenu();
         return true;
       }
       if (key == KeyEvent.KEYCODE_BUTTON_Y) {
@@ -2065,7 +2101,7 @@ public final class ReaderUi {
         return true;
       }
       if (key == KeyEvent.KEYCODE_BUTTON_L1) {
-        app.parent();
+        if (event.getRepeatCount() == 0) app.parent();
         return true;
       }
       if (key == KeyEvent.KEYCODE_BUTTON_R1) {
@@ -2118,6 +2154,10 @@ public final class ReaderUi {
     }
     if (app.readingIndex != null && app.readingIndex.leave()) return;
     if (app.endSelections()) return;
+    if (app.mode.equals("comic") && app.comics.focused()) {
+      app.comics.closeControls();
+      return;
+    }
     if (controlsFocus) {
       hideControls();
       if (paper != null) paper.requestFocus();

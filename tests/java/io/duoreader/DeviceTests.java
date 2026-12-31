@@ -810,12 +810,12 @@ public final class DeviceTests extends Instrumentation {
     press(KeyEvent.KEYCODE_DPAD_DOWN);
     check("Font-size shortcuts stop at the smallest supported size", app.fontSize == 12);
     press(KeyEvent.KEYCODE_BUTTON_START);
-    click("Keybindings");
+    click("Reading buttons");
     check(
         "Reading menu exposes a keybinding editor",
-        find(app.controls.dialog.getWindow().getDecorView(), "A  ·  Show reading controls")
+        find(app.controls.dialog.getWindow().getDecorView(), "A  ·  Turn forward")
             != null);
-    click("A  ·  Show reading controls");
+    click("A  ·  Turn forward");
     click("Cycle page colors");
     check(
         "Choosing a shortcut updates its row and saves it durably",
@@ -864,11 +864,11 @@ public final class DeviceTests extends Instrumentation {
         "B still exits control focus with a changed reading binding",
         !app.controls.controlsFocus && app.mode.equals("reading"));
     press(KeyEvent.KEYCODE_BUTTON_START);
-    click("Keybindings");
-    click("Restore default keybindings");
+    click("Reading buttons");
+    click("Reset book buttons");
     check(
         "Restore defaults resets only reading shortcuts",
-        app.bindings.get(KeyEvent.KEYCODE_BUTTON_A) == ReadingBindings.Action.CONTROLS
+        app.bindings.get(KeyEvent.KEYCODE_BUTTON_A) == ReadingBindings.Action.NEXT
             && app.bindings.get(KeyEvent.KEYCODE_BUTTON_B) == ReadingBindings.Action.BACK
             && app.bindings.get(KeyEvent.KEYCODE_BUTTON_X) == ReadingBindings.Action.MENU
             && app.paper == color);
@@ -1022,9 +1022,9 @@ public final class DeviceTests extends Instrumentation {
           app.bookmarkedAt(app.topPage.start) == (i == 0)
               && app.marks.length() == oldCount + 1 - i);
     }
-    press(KeyEvent.KEYCODE_BUTTON_A);
+    press(KeyEvent.KEYCODE_BUTTON_L2);
     check(
-        "A exposes button-navigation for quick reading controls",
+        "L2 exposes button-navigation for quick reading controls",
         app.controls.controlsFocus && app.controls.controlsVisible);
     press(KeyEvent.KEYCODE_BUTTON_B);
     check(

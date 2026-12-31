@@ -47,6 +47,7 @@ $suites = @(
     @('TouchNavigationTests','touch-verification.json'), @('RobustnessTests','robustness-verification.json'),
     @('OrientationProbe','orientation-verification.json'), @('UiBehaviorTests','ui-behavior-verification.json'),
     @('DisplayTests','DisplayTests.json'), @('AlignmentTests','AlignmentTests.json'),
+    @('ButtonTests','ButtonTests.json'),
     @('NoteTests','NoteTests.json'), @('EditorTests','EditorTests.json'), @('EditorSelectionTests','EditorSelectionTests.json'),
     @('PassageSelectionTests','PassageSelectionTests.json'),
     @('StorageTests','StorageTests.json'), @('LibraryManagementTests','LibraryManagementTests.json'),
