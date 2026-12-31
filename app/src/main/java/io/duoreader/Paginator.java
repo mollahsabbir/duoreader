@@ -63,13 +63,13 @@ public final class Paginator {
             + ":"
             + app.bottomHeight
             + ":"
-            + app.stackedReading;
+            + app.screens + ":" + app.stacked();
     if (document != app.book || !typography.equals(style)) {
       document = app.book;
       typography = style;
       pages.evictAll();
       checkpoints.clear();
-      if (app.stackedReading) {
+      if (app.stacked() || app.screens.single()) {
         app.back.clear();
         app.forward.clear();
       }
@@ -100,7 +100,7 @@ public final class Paginator {
   }
 
   ReaderApp.Page screenPage(ReaderApp.Location start, boolean lower) throws IOException {
-    if (!app.stackedReading)
+    if (!app.stacked())
       return page(start, lower ? app.bottomWidth : app.topWidth,
           lower ? app.bottomHeight : app.topHeight, lower);
 
@@ -124,7 +124,7 @@ public final class Paginator {
     height = Math.max(40, height);
     int chapter = Math.max(0, Math.min(app.book.chapters.size() - 1, requested.chapter));
     Spanned source =
-        app.book.text(chapter, width, Math.max(60, Math.min(app.topHeight, app.bottomHeight) - 20));
+        app.book.text(chapter, width, app.imageHeight());
     int start = Math.max(0, Math.min(requested.offset, source.length()));
     if (start > 0
         && start < source.length()
@@ -284,9 +284,10 @@ public final class Paginator {
             || cursor.chapter == anchor.chapter && cursor.offset >= anchor.offset) break;
         previous = cursor;
         rememberSpread(cursor);
-        ReaderApp.Page first = screenPage(cursor, false);
+        ReaderApp.Page first = screenPage(cursor, app.screens == ReadingScreens.SMALL);
         if (app.end(first.next)) break;
-        ReaderApp.Location next = app.stackedReading ? first.next : screenPage(first.next, true).next;
+        ReaderApp.Location next = app.screens.step(app.stackedReading) == 1
+            ? first.next : screenPage(first.next, true).next;
         if (next.equals(cursor)) break;
         cursor = next;
       }

@@ -21,7 +21,7 @@ public final class ReadingBindings {
     NOTES("notes", "Bookmarks & notes", false),
     DICTIONARY("dictionary", "English dictionary", false),
     SELECT_PASSAGE("select_passage", "Select a passage", false),
-    MATCH("match", "Match screen sizes", false),
+    MATCH("match", "Toggle equal page areas", false),
     LIBRARY("library", "Return to library", false),
     BACK("back", "Back / close controls", false),
     NONE("none", "Do nothing", false);

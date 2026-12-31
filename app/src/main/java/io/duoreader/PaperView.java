@@ -84,7 +84,7 @@ public final class PaperView extends TextView {
             }
             int annotation = annotationAt(touchX, touchY);
             if (annotation >= 0) app.controls.annotation(annotation);
-            else if (lower) app.controls.toggleControls();
+            else if (lower || app.screens.single()) app.controls.toggleControls();
           }
         });
   }
@@ -160,7 +160,7 @@ public final class PaperView extends TextView {
       }
       return;
     }
-    if (app.stackedReading) {
+    if (app.stacked()) {
       int offset = -direction * Math.round(getHeight() * turn);
       slideBounds.set(0, offset, getWidth(), offset + getHeight());
       c.drawBitmap(oldPage, null, slideBounds, null);
@@ -241,7 +241,7 @@ public final class PaperView extends TextView {
         Typeface.create("sans-serif", 0));
     label(
         c,
-        (lower ? "II" : "I") + "  ·  " + progress + "%",
+        (app.screens.single() ? "" : lower ? "II  ·  " : "I  ·  ") + progress + "%",
         getWidth() - dp(76),
         getHeight() - dp(12),
         10,
@@ -477,7 +477,7 @@ public final class PaperView extends TextView {
 
   @Override
   public boolean onTouchEvent(MotionEvent event) {
-    if (!app.mode.equals("reading")
+    if (!app.mode.equals("reading") || !app.screens.showsPage(lower)
         || app.book == null
         || app.busy
         || app.controls != null && app.controls.dialog != null) {
@@ -517,8 +517,8 @@ public final class PaperView extends TextView {
     if (action == MotionEvent.ACTION_MOVE) {
       if (Math.abs(dx) > slop || Math.abs(dy) > slop) removeCallbacks(longPress);
       boolean horizontal = Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.15f;
-      boolean vertical = app.stackedReading && Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx);
-      if (lower && !gestureAttempted && (horizontal || vertical)) {
+      boolean vertical = app.stacked() && Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx);
+      if ((lower || app.screens.single()) && !gestureAttempted && (horizontal || vertical)) {
         gestureAttempted = true;
         removeCallbacks(longPress);
         verticalDrag = vertical;

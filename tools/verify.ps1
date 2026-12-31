@@ -53,6 +53,7 @@ $suites = @(
     @('MetadataTests','MetadataTests.json'),
     @('ComicTests','ComicTests.json'), @('ComicZoomTests','ComicZoomTests.json'),
     @('StackedReadingTests','StackedReadingTests.json'),
+    @('SingleScreenTests','SingleScreenTests.json'),
     @('ImportTests','ImportTests.json'), @('CurlTests','CurlTests.json')
 )
 if ($Suite) {

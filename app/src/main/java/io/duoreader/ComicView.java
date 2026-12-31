@@ -24,7 +24,9 @@ final class ComicView extends View {
     touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
     setContentDescription(lower ? "Second comic page. Pinch to zoom, drag to pan, or tap for controls."
         : "First comic page. Pinch to zoom and drag to pan.");
-    if (lower) setOnClickListener(v -> app.comics.toggleControls());
+    setOnClickListener(v -> {
+      if (lower || app.screens.single()) app.comics.toggleControls();
+    });
   }
 
   @Override
@@ -83,9 +85,9 @@ final class ComicView extends View {
       trackPointers(event);
     } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
       tracking = false;
-      if (action == MotionEvent.ACTION_UP && lower && !pinched) {
+      if (action == MotionEvent.ACTION_UP && (lower || app.screens.single()) && !pinched) {
         float dx = event.getX() - downX, dy = event.getY() - downY;
-        boolean vertical = app.stackedReading && Math.abs(dy) > Math.abs(dx);
+        boolean vertical = app.stacked() && Math.abs(dy) > Math.abs(dx);
         float travel = vertical ? dy : dx;
         if (startedAtFit && (vertical || Math.abs(dx) > Math.abs(dy))
             && Math.abs(travel) > (vertical ? getHeight() : getWidth()) * .12f)

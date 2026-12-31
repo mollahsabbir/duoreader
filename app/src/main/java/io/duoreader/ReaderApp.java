@@ -18,6 +18,8 @@ public final class ReaderApp extends Application {
   public final ThreadPoolExecutor worker = TaskExecutors.create("reader-book", 1);
   private final ThreadPoolExecutor folderWorker = TaskExecutors.create("reader-folder", 2);
   private Future<?> folderTask, openTask;
+  private Future<?> indexTask;
+  private int indexGeneration;
   private android.os.CancellationSignal folderCancellation;
   public final LibraryRepository libraryRepository = new LibraryRepository(this);
   private final ThreadPoolExecutor previews = TaskExecutors.create("reader-preview", 1);
@@ -54,6 +56,7 @@ public final class ReaderApp extends Application {
   public MainActivity top;
   public ControlsActivity bottom;
   public ReaderUi controls;
+  ReadingIndex readingIndex;
   public Epub book;
   public Library.Entry current, selected;
   public ArrayList<Library.Entry> entries = new ArrayList<>();
@@ -71,6 +74,9 @@ public final class ReaderApp extends Application {
   public float spacing = 1.4f, brightness = -1f;
   public boolean animate = true, awake = true, matchScreens = false;
   public boolean stackedReading;
+  boolean dualDisplay;
+  ReadingScreens screens = ReadingScreens.BOTH;
+  ReadingScreens.Other otherScreen = ReadingScreens.Other.BLACK;
   public int rotation = 90;
   public boolean allowDifferentFontSizes;
   public int upperFontSize = 18, lowerFontSize = 18;
@@ -148,6 +154,11 @@ public final class ReaderApp extends Application {
     brightness = prefs.getFloat("brightness", -1f);
     matchScreens = prefs.getBoolean("matchScreens", false);
     stackedReading = prefs.getBoolean("stackedReading", false);
+    dualDisplay = getSystemService(android.hardware.display.DisplayManager.class)
+        .getDisplays().length > 1;
+    screens = dualDisplay ? ReadingScreens.stored(prefs.getString("readingScreens", ""))
+        : ReadingScreens.SMALL;
+    otherScreen = ReadingScreens.Other.stored(prefs.getString("otherScreen", ""));
     rotation = prefs.getInt("rotation", prefs.getBoolean("dpadBottom", true) ? 90 : 270);
     restoring = prefs.getBoolean("reading", false);
     resumePending = restoring;
@@ -234,7 +245,37 @@ public final class ReaderApp extends Application {
 
   public void changed() {
     libraryWatch.update();
+    libraryRepository.updateReadingCover();
     for (Runnable r : new ArrayList<>(listeners)) r.run();
+    pairedTasks.layoutChanged();
+  }
+
+  boolean readingDocument() {
+    return mode.equals("reading") || mode.equals("comic");
+  }
+
+  boolean controlsOnLarge() {
+    return dualDisplay && screens == ReadingScreens.LARGE && !mode.equals("editing");
+  }
+
+  boolean releases(boolean lower) {
+    return dualDisplay && !mode.equals("editing") && !screens.showsPage(lower)
+        && otherScreen == ReadingScreens.Other.APPS;
+  }
+
+  boolean libraryPreview() {
+    return dualDisplay && (!screens.single() || otherScreen == ReadingScreens.Other.COVER
+        || otherScreen.index());
+  }
+
+  boolean stacked() {
+    return !screens.single() && stackedReading;
+  }
+
+  int imageHeight() {
+    int height = screens == ReadingScreens.SMALL ? bottomHeight
+        : screens == ReadingScreens.LARGE ? topHeight : Math.min(topHeight, bottomHeight);
+    return Math.max(60, height - 20);
   }
 
   public LibraryTheme libraryTheme() {
@@ -297,7 +338,7 @@ public final class ReaderApp extends Application {
     int generation = ++previewGeneration;
     LibrarySort order = librarySort;
     TaskExecutors.cancel(previewTask, previews);
-    if (coverGrid && !entry.folder) {
+    if (!libraryPreview() || previewCover(entry)) {
       selectedPreview = null;
       previewLoading = false;
       return;
@@ -319,6 +360,10 @@ public final class ReaderApp extends Application {
                     changed();
                   });
             });
+  }
+
+  boolean previewCover(Library.Entry entry) {
+    return !entry.folder && (screens.single() ? otherScreen == ReadingScreens.Other.COVER : coverGrid);
   }
 
   void invalidatePreview(String uri) {
@@ -463,6 +508,7 @@ public final class ReaderApp extends Application {
   }
 
   private void cancelOpen() {
+    cancelIndexJump();
     ++openGeneration;
     TaskExecutors.cancel(openTask, worker);
     openTask = null;
@@ -471,6 +517,7 @@ public final class ReaderApp extends Application {
 
   public void open(Library.Entry entry) {
     if (busy || closing || libraryManager.isWorking()) return;
+    cancelIndexJump();
     turns.cancel();
     libraryRepository.cancelRequests();
     TaskExecutors.cancel(previewTask, previews);
@@ -489,9 +536,10 @@ public final class ReaderApp extends Application {
     opened.size = entry.size;
     opened.cover = entry.cover;
     opened.heroCover = entry.heroCover;
+    final ReadingScreens layout = screens;
     final int width = topWidth,
         secondWidth = bottomWidth,
-        imageHeight = Math.max(60, Math.min(topHeight, bottomHeight) - 20);
+        imageHeight = imageHeight();
     changed();
     if (DocumentFormat.of(opened.name).editable()) {
       openTask = editor.open(opened, generation);
@@ -517,6 +565,7 @@ public final class ReaderApp extends Application {
                 opened.loaded = true;
                 if (opened.cover == null) opened.cover = candidate.cover(128);
                 String key = key(opened.uri);
+                JSONArray restoredMarks = readMarks(opened);
                 Location restored =
                     new Location(
                         Math.max(
@@ -526,8 +575,9 @@ public final class ReaderApp extends Application {
                         Math.max(0, prefs.getInt(key + "offset", 0)));
                 if (Thread.currentThread().isInterrupted())
                   throw new InterruptedIOException("Open cancelled");
-                candidate.text(restored.chapter, Math.max(40, width), imageHeight);
-                if (secondWidth != width)
+                candidate.text(restored.chapter, Math.max(40,
+                    layout == ReadingScreens.SMALL ? secondWidth : width), imageHeight);
+                if (layout == ReadingScreens.BOTH && secondWidth != width)
                   candidate.text(restored.chapter, Math.max(40, secondWidth), imageHeight);
                 if (Thread.currentThread().isInterrupted())
                   throw new InterruptedIOException("Open cancelled");
@@ -560,11 +610,7 @@ public final class ReaderApp extends Application {
                       searchTerm = "";
                       status = "";
                       position = restored;
-                      try {
-                        marks = new JSONArray(prefs.getString(key + "marks", "[]"));
-                      } catch (Exception e) {
-                        marks = new JSONArray();
-                      }
+                      marks = restoredMarks;
                       back.clear();
                       forward.clear();
                       topPage = null;
@@ -593,6 +639,14 @@ public final class ReaderApp extends Application {
                     });
               }
             });
+  }
+
+  JSONArray readMarks(Library.Entry entry) {
+    try {
+      return new JSONArray(prefs.getString(key(entry.uri) + "marks", "[]"));
+    } catch (JSONException e) {
+      return new JSONArray();
+    }
   }
 
   public void resumeIfPending() {
@@ -666,7 +720,7 @@ public final class ReaderApp extends Application {
           && loc.chapter == book.chapters.size() - 1
           && loc.offset
               >= book.text(
-                      loc.chapter, topWidth, Math.max(60, Math.min(topHeight, bottomHeight) - 20))
+                      loc.chapter, screens == ReadingScreens.SMALL ? bottomWidth : topWidth, imageHeight())
                   .length();
     } catch (Exception e) {
       return false;
@@ -676,10 +730,12 @@ public final class ReaderApp extends Application {
   public void paginate() {
     if (book == null) return;
     try {
-      topPage = paginator.screenPage(position, false);
-      position = topPage.start;
+      Page first = paginator.screenPage(position, screens == ReadingScreens.SMALL);
+      Page second = screens.single() || end(first.next) ? null : paginator.screenPage(first.next, true);
+      topPage = screens == ReadingScreens.SMALL ? null : first;
+      bottomPage = screens == ReadingScreens.SMALL ? first : second;
+      position = first.start;
       paginator.rememberSpread(position);
-      bottomPage = end(topPage.next) ? null : paginator.screenPage(topPage.next, true);
     } catch (Exception e) {
       status = "Page error: " + e.getMessage();
       Log.e("DuoReader", "Pagination", e);
@@ -692,10 +748,28 @@ public final class ReaderApp extends Application {
 
   void setStackedReading(boolean stacked) {
     if (stackedReading == stacked) return;
+    applyLayout(screens, otherScreen, matchScreens, stacked, rotation);
+  }
+
+  void applyLayout(ReadingScreens pages, ReadingScreens.Other other, boolean equal,
+      boolean stacked, int angle) {
+    cancelIndexJump();
+    controller.cancel();
     turns.cancel();
-    back.clear();
-    forward.clear();
+    if (screens != pages || rotation != angle || matchScreens != equal || stackedReading != stacked) {
+      back.clear();
+      forward.clear();
+    }
+    screens = dualDisplay ? pages : ReadingScreens.SMALL;
+    otherScreen = other;
+    matchScreens = equal;
     stackedReading = stacked;
+    rotation = angle;
+    if (mode.equals("library") && selected != null) {
+      libraryRepository.request(selected, true);
+      requestPreview(selected);
+    }
+    if (mode.equals("comic")) comics.layoutChanged();
     appearance();
   }
 
@@ -717,6 +791,7 @@ public final class ReaderApp extends Application {
 
   public void turn(int direction) {
     if (book == null || busy || !mode.equals("reading")) return;
+    cancelIndexJump();
     if (turns.active) {
       if (!turns.interactive) turns.queued = direction;
       return;
@@ -736,7 +811,7 @@ public final class ReaderApp extends Application {
   public Location turnTarget(int direction) {
     if (direction > 0) {
       Location next = forward.peekLast();
-      if (next == null) next = stackedReading && topPage != null ? topPage.next : spreadEnd();
+      if (next == null) next = stacked() && topPage != null ? topPage.next : spreadEnd();
       return end(next) ? null : next;
     }
     if (position.chapter == 0 && position.offset == 0) return null;
@@ -766,13 +841,55 @@ public final class ReaderApp extends Application {
 
   public void annotationsChanged() {
     paginator.invalidateAnnotations();
+    if (readingIndex != null) readingIndex.annotationsChanged();
     paginate();
     save();
     changed();
   }
 
+  void cancelIndexJump() {
+    if (indexTask == null) return;
+    ++indexGeneration;
+    TaskExecutors.cancel(indexTask, worker);
+    indexTask = null;
+  }
+
+  // Resolve fragment links and warm the chapter cache away from the display thread.
+  void jumpFromIndex(int chapter, int offset, Epub.Toc link) {
+    if (book == null || !mode.equals("reading") || busy || closing) return;
+    cancelIndexJump();
+    turns.cancel();
+    endSelections();
+    if (controls != null) controls.hideControls();
+    Epub source = book;
+    Location origin = position;
+    int generation = ++indexGeneration;
+    int width = screens == ReadingScreens.SMALL ? bottomWidth : topWidth, height = imageHeight();
+    indexTask = worker.submit(() -> {
+      try {
+        int start = link == null ? offset : source.anchor(link);
+        if (Thread.currentThread().isInterrupted()) return;
+        int length = source.text(chapter, width, height).length();
+        Location target = new Location(chapter, Math.max(0, Math.min(start, length - 1)));
+        main.post(() -> {
+          if (generation != indexGeneration) return;
+          indexTask = null;
+          if (source == book && origin.equals(position) && mode.equals("reading")
+              && !closing && !turns.active && !target.equals(position)) jump(target);
+        });
+      } catch (IOException | RuntimeException failure) {
+        main.post(() -> {
+          if (generation != indexGeneration) return;
+          indexTask = null;
+          if (controls != null) controls.toast("Could not open this section");
+        });
+      }
+    });
+  }
+
   public void jump(Location loc) {
     if (book == null) return;
+    cancelIndexJump();
     turns.cancel();
     back.addLast(position);
     if (back.size() > 500) back.removeFirst();
@@ -800,6 +917,7 @@ public final class ReaderApp extends Application {
     endSelections();
     turns.cancel();
     comics.suspend();
+    libraryRepository.cancelRequests();
     resumePending = false;
     restoring = false;
     cancelOpen();
@@ -836,9 +954,9 @@ public final class ReaderApp extends Application {
     if (current != null && mode.equals("library")) current.lastOpened = System.currentTimeMillis();
     if (comics.active()) {
       mode = "comic";
+      comics.resume();
       save();
       changed();
-      comics.resume();
       return;
     }
     if (editor.active()) {
@@ -849,6 +967,7 @@ public final class ReaderApp extends Application {
     }
     if (book != null) {
       mode = "reading";
+      paginate();
       save();
       changed();
     }
@@ -871,6 +990,7 @@ public final class ReaderApp extends Application {
   }
 
   static int spreadPercent(Page first, Page second) {
+    if (first == null) first = second;
     if (first == null) return 0;
     return first.last || second != null && second.last ? 100 : first.percent;
   }
@@ -950,8 +1070,10 @@ public final class ReaderApp extends Application {
     ReaderSettings.sanitize(this);
     typography.refresh();
     turns.cancel();
-    prefs
-        .edit()
+    SharedPreferences.Editor settings = prefs.edit();
+    if (dualDisplay) settings.putString("readingScreens", screens.name())
+        .putString("otherScreen", otherScreen.name());
+    settings
         .putInt("theme", theme)
         .putInt("paper", paper)
         .putInt("font", font)
@@ -978,12 +1100,18 @@ public final class ReaderApp extends Application {
     if (bottom != null) bottom.windowSettings();
   }
 
+  Page firstPage() {
+    return screens == ReadingScreens.SMALL ? bottomPage : topPage;
+  }
+
   public void bookmark() {
-    bookmarkPage(position, topPage);
+    if (mode.equals("comic")) bookmarkPage(new Location(0, comics.index()), null);
+    else bookmarkPage(position, topPage != null ? topPage : bottomPage);
   }
 
   public void bookmarkSmallPage() {
-    if (bottomPage != null) bookmarkPage(bottomPage.start, bottomPage);
+    if (screens.single()) bookmark();
+    else if (bottomPage != null) bookmarkPage(bottomPage.start, bottomPage);
   }
 
   private void bookmarkPage(Location location, Page page) {
@@ -1005,7 +1133,8 @@ public final class ReaderApp extends Application {
         location,
         location.offset,
         "",
-        page == null ? "Bookmark" : snippet(page.text.toString(), 0, 85));
+        mode.equals("comic") ? "Page " + (location.offset + 1)
+            : page == null ? "Bookmark" : snippet(page.text.toString(), 0, 85));
     if (controls != null) controls.toast("Bookmark saved");
   }
 

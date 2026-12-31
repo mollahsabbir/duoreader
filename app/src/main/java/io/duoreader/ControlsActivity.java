@@ -1,22 +1,17 @@
 package io.duoreader;
 
-import android.app.Activity;
 import android.content.*;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.*;
 
-public final class ControlsActivity extends Activity {
-  ReaderApp app;
+public final class ControlsActivity extends ReaderActivity {
   public ReaderUi ui;
   private PortraitHost orientationHost;
-  private static final int IMPORT_FILES = 42;
-  private String importRoot, importParent;
-  private final Runnable restorePrimary =
+  final Runnable restorePrimary =
       () -> {
-        if (!app.pairedTasks.canRestorePanels()
+        if (!app.pairedTasks.canRestorePanels() || app.releases(false)
             || isFinishing()
             || app.top != null && app.top.isForeground()) return;
         Intent intent =
@@ -33,22 +28,19 @@ public final class ControlsActivity extends Activity {
       };
   private final Runnable refresh =
       () -> {
-        if (ui != null) ui.refresh();
+        if (ui != null) {
+          if (!app.controlsOnLarge()) app.controls = ui;
+          ui.refresh();
+        }
       };
 
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
-    app = (ReaderApp) getApplication();
     app.bottom = this;
-    if (state != null) {
-      importRoot = state.getString("importRoot");
-      importParent = state.getString("importParent");
-      if (importParent != null) app.pairedTasks.beginExternalActivity(this);
-    }
     windowSettings();
     ui = new ReaderUi(this, app);
-    app.controls = ui;
+    if (!app.controlsOnLarge()) app.controls = ui;
     orientationHost = new PortraitHost(this, ui.root);
     setContentView(orientationHost);
     app.listeners.add(refresh);
@@ -83,7 +75,9 @@ public final class ControlsActivity extends Activity {
   @Override
   public boolean dispatchKeyEvent(KeyEvent event) {
     event = ReaderInput.orient(event, app.rotation);
-    if (ui != null && ui.handleKey(event)) return true;
+    if (app.controls != null && app.controls.handleKey(event)) return true;
+    if (app.controlsOnLarge() && app.top != null)
+      return app.top.getWindow().superDispatchKeyEvent(event);
     return super.dispatchKeyEvent(event);
   }
 
@@ -95,7 +89,7 @@ public final class ControlsActivity extends Activity {
 
   @Override
   public void onBackPressed() {
-    ui.back();
+    if (app.controls != null) app.controls.back();
   }
 
   @Override
@@ -123,39 +117,6 @@ public final class ControlsActivity extends Activity {
     windowSettings();
   }
 
-  @Override
-  protected void onActivityResult(int request, int result, Intent data) {
-    super.onActivityResult(request, result, data);
-    if (request == 41 || request == IMPORT_FILES) app.pairedTasks.externalActivityReturned();
-    if (request == IMPORT_FILES) {
-      String root = importRoot, parent = importParent;
-      importRoot = importParent = null;
-      if (result == RESULT_OK && data != null && root != null && parent != null) {
-        try {
-          app.libraryManager.importFiles(root, parent, LibraryImporter.selected(data));
-        } catch (Exception error) {
-          ui.message("Import", error.getMessage());
-        }
-      }
-      return;
-    }
-    if (request == 41 && result == RESULT_OK && data != null) {
-      Uri tree = data.getData();
-      if (tree == null) return;
-      try {
-        getContentResolver()
-            .takePersistableUriPermission(
-                tree,
-                data.getFlags()
-                    & (Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
-        app.setRoot(tree.toString());
-        ui.toast("Default library folder saved");
-      } catch (Exception e) {
-        ui.message("Folder permission", e.getMessage());
-      }
-    }
-  }
 
   @Override
   public void onDestroy() {
@@ -167,36 +128,6 @@ public final class ControlsActivity extends Activity {
     super.onDestroy();
   }
 
-  @Override
-  public void onSaveInstanceState(Bundle state) {
-    state.putString("importRoot", importRoot);
-    state.putString("importParent", importParent);
-    super.onSaveInstanceState(state);
-  }
-
-  void importFiles() {
-    if (app.busy || app.loadingFolder || app.libraryManager.isWorking()) {
-      ui.toast("Wait for the current operation");
-      return;
-    }
-    if (ui.dialog != null) ui.dialog.dismiss();
-    importRoot = app.root;
-    importParent = app.folder;
-    Intent picker =
-        new Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .setType("*/*")
-            .addCategory(Intent.CATEGORY_OPENABLE)
-            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-    try {
-      app.pairedTasks.beginExternalActivity(this);
-      startActivityForResult(picker, IMPORT_FILES);
-    } catch (Exception error) {
-      app.pairedTasks.externalActivityReturned();
-      importRoot = importParent = null;
-      ui.message("Import", "Android’s file picker could not open: " + error.getMessage());
-    }
-  }
 
   @Override
   public void onUserLeaveHint() {

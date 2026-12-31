@@ -31,7 +31,7 @@ public final class LibraryManager {
             new String[] {"Import files…", "New collection", "New TXT file", "New Markdown file"},
             index -> {
               if (index == 0) {
-                if (app.bottom != null) app.bottom.importFiles();
+                ui().activity.importFiles();
                 return;
               }
               String parent = app.folder;

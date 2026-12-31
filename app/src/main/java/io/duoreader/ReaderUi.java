@@ -20,7 +20,7 @@ import org.json.*;
 
 /** Menus and navigation live on the lower display, using focusable native controls. */
 public final class ReaderUi {
-  public final Activity activity;
+  public final ReaderActivity activity;
   public final ReaderApp app;
   public final FrameLayout root;
   public PaperView paper;
@@ -29,7 +29,7 @@ public final class ReaderUi {
   public LinearLayout appearanceOverlay;
   public boolean controlsVisible;
   public boolean controlsFocus;
-  private Button libraryQuick, fontQuick, sizeQuick, spacingQuick, marginQuick, matchQuick;
+  private Button libraryQuick, fontQuick, sizeQuick, spacingQuick, marginQuick;
   final ReaderFeedback feedback = new ReaderFeedback(this);
   FrameLayout dialogSurface;
   private PortraitHost dialogHost;
@@ -50,6 +50,9 @@ public final class ReaderUi {
   private final Runnable autoHide = this::hideControls;
   public AbsListView list;
   private boolean builtGrid, previewHintShown;
+  private ReadingScreens builtScreens;
+  private boolean builtReleased;
+  private CompanionView companion;
   BookListAdapter adapter;
   TextView libraryStatus, pathLabel, readingStatus;
   Button resumeButton;
@@ -62,7 +65,7 @@ public final class ReaderUi {
   boolean builtCompact;
   final float density;
 
-  public ReaderUi(Activity a, ReaderApp state) {
+  public ReaderUi(ReaderActivity a, ReaderApp state) {
     activity = a;
     app = state;
     density = a.getResources().getDisplayMetrics().density;
@@ -209,8 +212,11 @@ public final class ReaderUi {
 
   public void refresh() {
     boolean compact = app.mode.equals("library") && !ReadingOrientation.swapsAxes(app.rotation);
+    boolean released = app.controlsOnLarge() && activity instanceof ControlsActivity;
+    ReadingScreens screens = app.mode.equals("editing") ? null : app.screens;
+    boolean changedScreen = builtScreens != screens || builtReleased != released;
     boolean documentChanged = !app.mode.equals("library") && displayedDocument != app.current;
-    if (!builtMode.equals(app.mode) || displayedBook != app.book || documentChanged) {
+    if (!builtMode.equals(app.mode) || displayedBook != app.book || documentChanged || changedScreen) {
       feedback.dismiss();
       cancelLookup();
       if (dialog != null) dialog.dismiss();
@@ -218,6 +224,7 @@ public final class ReaderUi {
     displayedBook = app.book;
     displayedDocument = app.current;
     if (!builtMode.equals(app.mode)
+        || changedScreen
         || builtTheme != app.theme
         || app.mode.equals("library") && builtGrid != app.coverGrid
         || documentChanged
@@ -240,14 +247,25 @@ public final class ReaderUi {
       builtTheme = app.theme;
       builtCompact = compact;
       builtGrid = app.coverGrid;
-      root.setBackgroundColor(shell());
+      builtScreens = screens;
+      builtReleased = released;
+      companion = null;
+      root.setBackgroundColor(released ? Color.BLACK : screens == ReadingScreens.LARGE && app.readingDocument()
+          ? Color.TRANSPARENT : shell());
+      if (released) {
+        companion = new CompanionView(activity, app);
+        companion.refresh();
+        root.addView(companion, new FrameLayout.LayoutParams(-1, -1));
+        return;
+      }
       if (app.mode.equals("reading") && app.book != null) buildReader();
       else if (app.mode.equals("editing")) app.editor.buildControls(this);
       else if (app.mode.equals("comic")) app.comics.buildControls(this);
       else buildLibrary();
     }
-    if (paper != null) {
-      paper.appearance();
+    if (companion != null) companion.refresh();
+    if (paper != null) paper.appearance();
+    if (controlsOverlay != null) {
       readingStatus.setText(app.progress());
       styleOverlay();
     }
@@ -263,7 +281,7 @@ public final class ReaderUi {
         adapter.refreshVisibleRows(list);
       }
       libraryStatus.setText(app.libraryStatus());
-      boolean hasPreviewScreen = app.top != null && app.top.paper != null;
+      boolean hasPreviewScreen = app.libraryPreview();
       libraryStatus.setVisibility(!hasPreviewScreen || app.busy || app.entries.isEmpty()
           ? View.VISIBLE : View.GONE);
       pathLabel.setText(app.folderLabel());
@@ -354,13 +372,13 @@ public final class ReaderUi {
     list.setOnItemClickListener((parentView, view, index, id) -> {
       Library.Entry entry = touchedEntry(view, index, id);
       if (entry != null) {
-        boolean select = builtGrid && !entry.folder
+        boolean select = builtGrid && !entry.folder && app.libraryPreview()
             && (app.selected == null || !app.selected.uri.equals(entry.uri));
         preview(entry);
         if (!select) app.enter(entry);
         else if (!previewHintShown) {
           previewHintShown = true;
-          toast("Tap the selected cover again to open");
+          toast("Tap the selected book again to open");
         }
       }
     });
@@ -461,12 +479,17 @@ public final class ReaderUi {
     boolean changed = app.selected == null || !app.selected.uri.equals(entry.uri);
     app.selectEntry(entry);
     if (changed && adapter != null) adapter.refreshVisibleRows(list);
-    if (app.top != null && app.top.paper != null) app.top.paper.invalidate();
+    if (app.controlsOnLarge() && app.bottom != null && app.bottom.ui.companion != null)
+      app.bottom.ui.companion.invalidate();
+    else if (app.screens == ReadingScreens.SMALL && app.top != null) app.top.invalidateCompanion();
+    else if (app.top != null && app.top.paper != null) app.top.paper.invalidate();
   }
 
   void buildReader() {
-    paper = new PaperView(activity, true);
-    root.addView(paper, new FrameLayout.LayoutParams(-1, -1));
+    if (app.screens.showsPage(true)) {
+      paper = new PaperView(activity, true);
+      root.addView(paper, new FrameLayout.LayoutParams(-1, -1));
+    }
     controlsOverlay =
         new LinearLayout(activity) {
           @Override
@@ -497,8 +520,10 @@ public final class ReaderUi {
     root.addView(controlsOverlay, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
     buildQuickAppearance();
     styleOverlay();
-    paper.requestFocus();
-    showControls();
+    if (paper != null) {
+      paper.requestFocus();
+      showControls();
+    } else hideControls();
   }
 
   void buildQuickAppearance() {
@@ -586,17 +611,9 @@ public final class ReaderUi {
               app.appearance();
               scheduleHide();
             });
-    matchQuick =
-        readerButton(
-            "",
-            () -> {
-              app.matchScreens = !app.matchScreens;
-              app.appearance();
-              scheduleHide();
-            });
     addWeighted(layout, spacingQuick);
     addWeighted(layout, marginQuick);
-    addWeighted(layout, matchQuick);
+    addWeighted(layout, readerButton("Screen layout", this::screenLayout));
     appearanceOverlay.addView(layout);
     root.addView(appearanceOverlay, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
   }
@@ -638,10 +655,6 @@ public final class ReaderUi {
       sizeQuick.setText(fontSizeLabel());
       spacingQuick.setText("Spacing " + String.format(Locale.ROOT, "%.1f", app.spacing));
       marginQuick.setText("Margins " + app.margin);
-      matchQuick.setText(app.matchScreens ? "Use full screen" : "Match page sizes");
-      matchQuick.setContentDescription(app.matchScreens
-          ? "Use the full larger screen" : "Match the larger page to the smaller screen");
-      matchQuick.setSelected(app.matchScreens);
       for (int i = 0; i < alignmentButtons.size(); i++) {
         Button align = alignmentButtons.get(i);
         align.setCompoundDrawables(
@@ -670,7 +683,7 @@ public final class ReaderUi {
     app.endSelections();
     feedback.dismiss();
     controlsVisible = true;
-    paper.invalidate();
+    if (paper != null) paper.invalidate();
     for (View v : new View[] {controlsOverlay, appearanceOverlay})
       if (v != null) {
         v.animate().cancel();
@@ -723,6 +736,12 @@ public final class ReaderUi {
   }
 
   Dialog showPanel(String title, View content, View footer) {
+    return showPanel(title, content, footer, null);
+  }
+
+  Dialog showPanel(String title, View content, View footer, Runnable apply) {
+    app.cancelIndexJump();
+    if (app.readingIndex != null) app.readingIndex.leave();
     feedback.dismiss();
     hideControls();
     app.turns.cancel();
@@ -747,11 +766,21 @@ public final class ReaderUi {
     layout.addView(heading);
     layout.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
     if (footer != null) layout.addView(footer, new LinearLayout.LayoutParams(-1, -2));
-    Button close = button("Back", d::dismiss);
+    Button close = button(apply == null ? "Back" : "Cancel", d::dismiss);
     actionIcon(close, "back");
-    LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, dp(43));
-    bp.setMargins(0, dp(10), 0, 0);
-    layout.addView(close, bp);
+    if (apply == null) {
+      LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, dp(43));
+      bp.setMargins(0, dp(10), 0, 0);
+      layout.addView(close, bp);
+    } else {
+      LinearLayout actions = row();
+      actions.setPadding(0, dp(5), 0, 0);
+      addWeighted(actions, close);
+      Button save = button("Apply", apply);
+      actionIcon(save, "check");
+      addWeighted(actions, save);
+      layout.addView(actions);
+    }
     FrameLayout surface = new FrameLayout(activity);
     surface.addView(layout, new FrameLayout.LayoutParams(-1, -1));
     dialogHost = new PortraitHost(activity, surface, dp(11), dp(17));
@@ -848,14 +877,8 @@ public final class ReaderUi {
     if (dialogHost != null && dialog != null && dialog.isShowing()) dialogHost.updateGrip();
   }
 
-  void pageTurnOption(LinearLayout body) {
-    option(
-        body,
-        "Page turns  ·  " + (app.stackedReading ? "Stacked" : "Book spread"),
-        () -> menu(
-            "Page turns",
-            new String[] {"Book spread  ·  Two screens per turn", "Stacked  ·  One screen per turn"},
-            choice -> app.setStackedReading(choice == 1)));
+  void screenLayout() {
+    new ScreenLayoutPanel(this).show();
   }
 
   void rotationControls(LinearLayout body) {
@@ -1103,24 +1126,32 @@ public final class ReaderUi {
         });
   }
 
-  private void menuAction(LinearLayout body, String label, Runnable action) {
+  void menuAction(LinearLayout body, String label, Runnable action) {
     option(body, label, () -> {
       if (dialog != null) dialog.dismiss();
       action.run();
     });
   }
 
+  void indexOption(LinearLayout body) {
+    if (app.readingIndex != null)
+      menuAction(body, "Browse other screen", () -> {
+        if (app.readingIndex != null) app.readingIndex.browse();
+      });
+  }
+
   public void readerMenu() {
     LinearLayout body = column();
     boolean reading = app.mode.equals("reading");
     if (reading) {
+      indexOption(body);
       menuAction(body, "Bookmarks & notes  ·  " + app.marks.length(), this::annotations);
       menuAction(body, "Select passage with buttons", this::passages);
       menuAction(body, "English dictionary", this::dictionarySearch);
       separator(body);
-      pageTurnOption(body);
-      rotationControls(body);
-      menuAction(body, "Advanced display settings", this::advancedDisplay);
+      menuAction(body, "Screen layout", this::screenLayout);
+      menuAction(body, "Text size by screen", this::advancedDisplay);
+      menuAction(body, "Preferences", this::preferences);
       menuAction(body, "Keybindings", this::keybindings);
       menuAction(body, "Button guide", this::guide);
     } else {
@@ -1131,11 +1162,12 @@ public final class ReaderUi {
         menuAction(body, "Manage selected item", () -> app.libraryManager.manage(selected));
       }
       menuAction(body, "Create collection or document", app.libraryManager::createMenu);
-      if (app.bottom != null) menuAction(body, "Import files…", app.bottom::importFiles);
+      menuAction(body, "Import files…", activity::importFiles);
       separator(body);
       menuAction(body, "Sort books & collections", this::sortLibrary);
       menuAction(body, app.coverGrid ? "Switch to list" : "Switch to covers",
           () -> app.setCoverGrid(!app.coverGrid));
+      menuAction(body, "Screen layout", this::screenLayout);
       menuAction(body, "Refresh library", () -> app.loadFolder(app.folder));
       menuAction(body, "Choose default books folder", this::chooseFolder);
       menuAction(body, "Preferences & appearance", this::preferences);
@@ -1236,8 +1268,8 @@ public final class ReaderUi {
             && (upper != app.upperFontSize || lower != app.lowerFontSize)) {
       app.fontSize = size;
       if (app.allowDifferentFontSizes) {
-        app.upperFontSize = upper;
-        app.lowerFontSize = lower;
+        if (app.screens.showsPage(false)) app.upperFontSize = upper;
+        if (app.screens.showsPage(true)) app.lowerFontSize = lower;
       }
       app.appearance();
     }
@@ -1245,6 +1277,8 @@ public final class ReaderUi {
   }
 
   private String fontSizeLabel() {
+    if (app.allowDifferentFontSizes && app.screens.single())
+      return Integer.toString(app.screens == ReadingScreens.SMALL ? app.lowerFontSize : app.upperFontSize);
     return app.allowDifferentFontSizes
         ? app.upperFontSize + " / " + app.lowerFontSize
         : Integer.toString(app.fontSize);
@@ -1302,9 +1336,13 @@ public final class ReaderUi {
         passages();
         break;
       case MATCH:
+        if (app.screens.single()) {
+          toast("Page size options use both screens");
+          break;
+        }
         app.matchScreens = !app.matchScreens;
         app.appearance();
-        toast("Match screens " + (app.matchScreens ? "on" : "off"));
+        toast(app.matchScreens ? "Equal page areas" : "Full screens");
         break;
       case LIBRARY:
         app.library();
@@ -1326,7 +1364,7 @@ public final class ReaderUi {
         labels,
         i -> {
           Epub.Toc t = app.book.toc.get(i);
-          app.jump(new ReaderApp.Location(t.chapter, app.book.anchor(t)));
+          app.jumpFromIndex(t.chapter, 0, t);
         });
   }
 
@@ -1639,34 +1677,30 @@ public final class ReaderUi {
 
   public void preferences() {
     LinearLayout body = column();
-    TextView info =
-        text(
-            "DEFAULT BOOKS FOLDER\n"
-                + (app.root == null ? "Preparing library…" : Uri.decode(app.root)),
-            12,
-            muted());
-    info.setPadding(dp(5), dp(8), dp(5), dp(13));
-    body.addView(info);
-    option(body, "Choose Android folder…", this::chooseFolder);
-    option(
-        body,
-        "Use app book folder",
-        () -> {
-          if (dialog != null) dialog.dismiss();
-          app.setRoot(Uri.fromFile(Library.appDirectory(app)).toString());
-        });
+    option(body, "Screen layout", this::screenLayout);
+    boolean comic = app.mode.equals("comic");
+    String other = app.otherScreen.forDocument(comic).title(comic);
+    TextView summary = text(app.screens.label + "  ·  "
+        + (app.screens.single() ? other :
+            (app.stackedReading ? "One page" : "Two pages") + " per turn  ·  "
+                + (app.matchScreens ? "Same page shape" : "Full screens"))
+        + "  ·  " + app.rotation + "°", 12, muted());
+    summary.setPadding(dp(5), dp(1), dp(5), dp(9));
+    body.addView(summary);
+    option(body, "Text size by screen", this::advancedDisplay);
+    LinearLayout views = ScreenLayoutPanel.section(this, body, "Library view");
+    for (boolean covers : new boolean[]{false, true}) {
+      Button choice = button(covers ? "Covers" : "List", () -> {
+        app.setCoverGrid(covers);
+        for (int i = 0; i < views.getChildCount(); i++)
+          views.getChildAt(i).setSelected(i == (covers ? 1 : 0));
+      });
+      actionIcon(choice, covers ? "grid" : "contents");
+      choice.setSelected(app.coverGrid == covers);
+      addWeighted(views, choice);
+    }
     option(body, "Library theme  ·  " + ReaderApp.THEMES[app.theme], this::libraryThemes);
-    rotationControls(body);
-    pageTurnOption(body);
-    option(body, "Advanced display settings", this::advancedDisplay);
-    option(
-        body,
-        "Match larger screen to smaller  ·  " + (app.matchScreens ? "On" : "Off"),
-        () -> {
-          app.matchScreens = !app.matchScreens;
-          app.appearance();
-          preferences();
-        });
+    separator(body);
     option(
         body,
         "Keep screens awake  ·  " + (app.awake ? "On" : "Off"),
@@ -1688,6 +1722,17 @@ public final class ReaderUi {
                   app.appearance();
                   preferences();
                 }));
+    if (app.mode.equals("library")) {
+      TextView info = text("Books folder\n"
+          + (app.root == null ? "Preparing library…" : Uri.decode(app.root)), 12, muted());
+      info.setPadding(dp(5), dp(10), dp(5), dp(6));
+      body.addView(info);
+      option(body, "Choose Android folder…", this::chooseFolder);
+      option(body, "Use app book folder", () -> {
+        if (dialog != null) dialog.dismiss();
+        app.setRoot(Uri.fromFile(Library.appDirectory(app)).toString());
+      });
+    }
     showDialog("Preferences", body);
   }
 
@@ -1738,7 +1783,7 @@ public final class ReaderUi {
       }
       body.addView(sizes);
     }
-    showDialog("Advanced display", body);
+    showDialog("Text size by screen", body);
   }
 
   void chooseFolder() {
@@ -1822,10 +1867,9 @@ public final class ReaderUi {
   public void guide() {
     StringBuilder keys =
         new StringBuilder(
-            "HOLD YOUR DUO LIKE A BOOK\n"
-                + "Larger screen left, smaller touch screen right, D-pad at the "
-                + (app.rotation + "°")
-                + ". Directions follow this grip.\n\nYOUR READING SHORTCUTS\n");
+            "SCREEN LAYOUT\n"
+                + "Choose one or both screens, page turns and rotation in Menu → Screen layout. "
+                + "The D-pad follows your chosen grip.\n\nYOUR READING SHORTCUTS\n");
     for (int i = 0; i < ReadingBindings.KEYS.length; i++)
       keys.append(ReadingBindings.LABELS[i])
           .append(" · ")
@@ -1851,6 +1895,9 @@ public final class ReaderUi {
             + "Hold a word, adjust the handles and choose a highlight color, Note, Copy or Define."
             + " Definitions are English and work offline. Notes have an underline and a margin"
             + " icon; tap the icon or marked passage to read or edit the note.\n\n"
+            + "In single-screen mode, put Contents, Bookmarks or Highlights on the other screen. "
+            + "Tap an entry or choose Menu → Browse other screen. D-pad left and right switch lists, "
+            + "up and down select an entry, A opens it and B returns to reading.\n\n"
             + "The menu lists saved passages and supports selecting passages with buttons. Library"
             + " themes are in Preferences outside the book.\n\n"
             + "TEXT ENTRY\n"
@@ -1924,8 +1971,8 @@ public final class ReaderUi {
             || key == KeyEvent.KEYCODE_DPAD_RIGHT
             || key == KeyEvent.KEYCODE_DPAD_UP
             || key == KeyEvent.KEYCODE_DPAD_DOWN;
-    if (event.getAction() != KeyEvent.ACTION_DOWN)
-      return isAction || (app.mode.equals("reading") && arrow);
+    if (event.getAction() != KeyEvent.ACTION_DOWN) return isAction || arrow;
+    if (app.readingIndex != null && app.readingIndex.handle(event)) return true;
     if (key == KeyEvent.KEYCODE_BACK) {
       if (event.getRepeatCount() == 0) back();
       return true;
@@ -2069,6 +2116,7 @@ public final class ReaderUi {
       dialog.dismiss();
       return;
     }
+    if (app.readingIndex != null && app.readingIndex.leave()) return;
     if (app.endSelections()) return;
     if (controlsFocus) {
       hideControls();

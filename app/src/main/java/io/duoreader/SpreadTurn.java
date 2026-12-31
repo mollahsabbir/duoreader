@@ -26,13 +26,14 @@ public final class SpreadTurn {
     target = app.turnTarget(dir);
     if (target == null) return false;
     try {
-      ReaderApp.Page first = app.paginator.screenPage(target, false);
+      boolean small = app.screens == ReadingScreens.SMALL;
+      ReaderApp.Page first = app.paginator.screenPage(target, small);
       ReaderApp.Page second =
-          app.end(first.next)
+          app.screens.single() || app.end(first.next)
               ? null
               : app.paginator.screenPage(first.next, true);
-      upper = app.top == null ? null : app.top.paper;
-      lower = app.controls == null ? null : app.controls.paper;
+      upper = small || app.top == null ? null : app.top.paper;
+      lower = !app.screens.showsPage(true) || app.controls == null ? null : app.controls.paper;
       direction = dir;
       active = true;
       interactive = finger;
@@ -40,8 +41,10 @@ public final class SpreadTurn {
       originY = finger ? .5f : .92f;
       tilt = 0;
       if (upper != null) upper.prepareTurn(first, percent, app.bookmarkedAt(first.start), dir);
-      if (lower != null)
-        lower.prepareTurn(second, percent, second != null && app.bookmarkedAt(second.start), dir);
+      if (lower != null) {
+        ReaderApp.Page page = small ? first : second;
+        lower.prepareTurn(page, percent, page != null && app.bookmarkedAt(page.start), dir);
+      }
       frame(0);
       if (app.controls != null) app.controls.hideControls();
       return true;
@@ -53,7 +56,7 @@ public final class SpreadTurn {
   }
 
   public void start(int dir) {
-    if (prepare(dir, false)) settle(1, true, app.stackedReading ? 240 : 400);
+    if (prepare(dir, false)) settle(1, true, app.stacked() || app.screens.single() ? 240 : 400);
   }
 
   public boolean beginDrag(int dir) {
@@ -62,7 +65,7 @@ public final class SpreadTurn {
 
   public void drag(float amount) {
     if (!active || !interactive) return;
-    if (app.stackedReading) {
+    if (app.stacked()) {
       frame(amount);
       return;
     }
@@ -83,9 +86,9 @@ public final class SpreadTurn {
   public void release(boolean commit, float pixelsPerSecond) {
     if (active && interactive) {
       interactive = false;
-      float extent = lower == null ? 960 : lower.dragExtent();
+      float extent = lower != null ? lower.dragExtent() : upper != null ? upper.dragExtent() : 960;
       float speed = Math.min(4, Math.abs(pixelsPerSecond) / extent);
-      long total = app.stackedReading ? 280 : Math.round(760 - 540 * Math.min(1, speed / 3));
+      long total = app.stacked() ? 280 : Math.round(760 - 540 * Math.min(1, speed / 3));
       settle(commit ? 1 : 0, commit, total);
     }
   }
@@ -94,8 +97,9 @@ public final class SpreadTurn {
     progress = Math.max(0, Math.min(1, value));
     float first = Math.max(0, Math.min(1, progress * 2)),
         second = Math.max(0, Math.min(1, progress * 2 - 1));
-    upperProgress = app.stackedReading ? progress : (direction > 0 ? second : first);
-    lowerProgress = app.stackedReading ? progress : (direction > 0 ? first : second);
+    boolean together = app.stacked() || app.screens.single();
+    upperProgress = together ? progress : (direction > 0 ? second : first);
+    lowerProgress = together ? progress : (direction > 0 ? first : second);
     if (upper != null) upper.turnFrame(upperProgress, originY, tilt);
     if (lower != null) lower.turnFrame(lowerProgress, originY, tilt);
   }

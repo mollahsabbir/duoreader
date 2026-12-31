@@ -25,12 +25,14 @@ public final class Epub implements Closeable {
   public static final class Toc {
     public String label, path, fragment;
     public int chapter;
+    volatile int resolvedOffset;
 
     Toc(String l, String p, String f, int c) {
       label = l;
       path = p;
       fragment = f;
       chapter = c;
+      resolvedOffset = f.isEmpty() ? 0 : -1;
     }
   }
 
@@ -365,7 +367,7 @@ public final class Epub implements Closeable {
   }
 
   public int anchor(Toc t) {
-    if (t.fragment.isEmpty()) return 0;
+    if (t.resolvedOffset >= 0) return t.resolvedOffset;
     try {
       String html = new String(bytes(t.path), "UTF-8");
       java.util.regex.Matcher body =
@@ -377,8 +379,11 @@ public final class Epub implements Closeable {
                       + java.util.regex.Pattern.quote(t.fragment)
                       + "['\"][^>]*>")
               .matcher(html);
-      if (id.find())
-        return Html.fromHtml(html.substring(0, id.start()), Html.FROM_HTML_MODE_COMPACT).length();
+      if (id.find()) {
+        t.resolvedOffset =
+            Html.fromHtml(html.substring(0, id.start()), Html.FROM_HTML_MODE_COMPACT).length();
+        return t.resolvedOffset;
+      }
     } catch (Exception ignored) {
     }
     return 0;

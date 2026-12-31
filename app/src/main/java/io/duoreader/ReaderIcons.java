@@ -25,12 +25,14 @@ public final class ReaderIcons {
     if (label.startsWith("Import")) return "import";
     if (label.startsWith("Rename")) return "edit";
     if (label.startsWith("Preferences")) return "settings";
-    if (label.startsWith("Advanced display") || label.startsWith("Match larger")) return "display";
-    if (label.startsWith("Page turns") || label.startsWith("Book spread")) return "spread";
-    if (label.startsWith("Stacked")) return "stack";
+    if (label.equals("Screen layout")) return "display";
+    if (label.equals("Text size by screen")) return "type-size";
     if (label.startsWith("Library theme") || label.startsWith("Page color")) return "palette";
-    if (label.startsWith("Keep screens awake") || label.startsWith("Brightness")) return "sun";
-    if (label.startsWith("Bookmarks")) return "bookmark";
+    if (label.startsWith("Keep screens awake")) return "awake";
+    if (label.startsWith("Brightness")) return "sun";
+    if (label.startsWith("Bookmark") || label.startsWith("Remove bookmark")) return "bookmark";
+    if (label.equals("Highlights")) return "highlight";
+    if (label.equals("Browse other screen")) return "display";
     if (label.startsWith("Select passage")) return "select-all";
     if (label.startsWith("Keybindings")) return "keys";
     if (label.equals("Button guide")) return "help";
@@ -93,7 +95,9 @@ public final class ReaderIcons {
       paint.setStrokeJoin(Paint.Join.ROUND);
       paint.setStrokeCap(Paint.Cap.ROUND);
       Path p = new Path();
-      if (kind.equals("grid")) {
+      if (kind.equals("check")) {
+        line(canvas, 4, 12, 10, 18, 21, 5);
+      } else if (kind.equals("grid")) {
         for (int x : new int[] {3, 14})
           for (int y : new int[] {3, 14})
             canvas.drawRoundRect(x, y, x + 7, y + 7, 1, 1, paint);
@@ -147,13 +151,26 @@ public final class ReaderIcons {
           line(canvas, 12, 2, 12, 4);
           canvas.rotate(45, 12, 12);
         }
-      } else if (kind.equals("display") || kind.equals("spread") || kind.equals("stack")) {
-        canvas.drawRoundRect(2, 4, 22, 20, 2, 2, paint);
-        if (kind.equals("stack")) line(canvas, 2, 12, 22, 12);
-        else line(canvas, kind.equals("display") ? 14 : 12, 4,
-            kind.equals("display") ? 14 : 12, 20);
+      } else if (kind.equals("display")) {
+        canvas.drawRoundRect(2, 3, 11, 21, 1, 1, paint);
+        canvas.drawRoundRect(14, 6, 22, 18, 1, 1, paint);
+      } else if (kind.equals("type-size")) {
+        line(canvas, 2, 19, 5.5f, 10, 9, 19);
+        line(canvas, 4, 16, 7, 16);
+        line(canvas, 11, 19, 16.5f, 5, 22, 19);
+        line(canvas, 13, 15, 20, 15);
+      } else if (kind.equals("awake")) {
+        p.moveTo(2, 12);
+        p.cubicTo(7, 3, 17, 3, 22, 12);
+        p.cubicTo(17, 21, 7, 21, 2, 12);
+        canvas.drawPath(p, paint);
+        canvas.drawCircle(12, 12, 3, paint);
       } else if (kind.equals("bookmark")) {
         line(canvas, 5, 21, 5, 3, 19, 3, 19, 21, 12, 16, 5, 21);
+      } else if (kind.equals("highlight")) {
+        line(canvas, 6, 13, 16, 3, 21, 8, 11, 18, 6, 13);
+        line(canvas, 7, 14, 3, 18, 8, 18, 10, 17);
+        line(canvas, 3, 21, 21, 21);
       } else if (kind.equals("keys")) {
         canvas.drawRoundRect(2, 5, 22, 19, 2, 2, paint);
         for (int x = 6; x <= 18; x += 4) {
@@ -210,10 +227,11 @@ public final class ReaderIcons {
           canvas.drawLine(start, 5 + line * 5, end, 5 + line * 5, paint);
         }
       } else if (kind.startsWith("rotate-")) {
-        canvas.rotate(Integer.parseInt(kind.substring(7)) - 90, 12, 12);
-        canvas.drawRoundRect(4, 2, 20, 18, 2, 2, paint);
-        canvas.drawLine(12, 3, 12, 17, paint);
-        canvas.drawCircle(12, 21, 1, paint);
+        canvas.rotate(90 - Integer.parseInt(kind.substring(7)), 12, 12);
+        canvas.drawRoundRect(3, 2, 21, 15, 2, 2, paint);
+        canvas.drawLine(12, 3, 12, 14, paint);
+        line(canvas, 12, 18, 12, 22);
+        line(canvas, 10, 20, 14, 20);
       } else if (kind.equals("copy")) {
         canvas.drawRoundRect(8, 8, 21, 21, 1.5f, 1.5f, paint);
         p.moveTo(16, 5);

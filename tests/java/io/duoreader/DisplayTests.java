@@ -111,6 +111,7 @@ public final class DisplayTests extends FeatureTest {
         }
         check("Controller directions rotate once at " + angle, correct);
         ui(() -> app.controls.preferences());
+        ui(() -> app.controls.findButton(app.controls.dialogSurface, "Screen layout").performClick());
         boolean iconsVisible = true;
         for (int choice : new int[] {0, 90, 180, 270}) {
           android.widget.Button button =

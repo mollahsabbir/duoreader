@@ -20,6 +20,7 @@ public final class LibraryRepository {
   private final BitmapCache heroes = new BitmapCache(4 * 1024 * 1024, true);
   private final Runnable publish;
   private boolean publishPending;
+  private Library.Entry requestedCover;
 
   public LibraryRepository(ReaderApp app) {
     this.app = app;
@@ -45,11 +46,27 @@ public final class LibraryRepository {
     Cover thumb = thumbnails.get(identity);
     if (thumb != null) thumb.attach(entry, false);
     if (!entry.loaded || entry.hasCover && entry.cover == null) schedule(entry, false, selected);
-    if (selected && entry.loaded && entry.hasCover) {
+    if (selected && app.libraryPreview() && entry.loaded && entry.hasCover) {
       Cover hero = heroes.get(identity);
       if (hero != null) hero.attach(entry, true);
       else schedule(entry, true, true);
     }
+  }
+
+  // Restored books can open without ever having been visible in the library.
+  void updateReadingCover() {
+    Library.Entry book = app.current;
+    boolean needsCover = app.readingDocument() && app.screens.single()
+        && app.otherScreen == ReadingScreens.Other.COVER;
+    if (!needsCover || book == null || app.closing) {
+      if (requestedCover != null) cancelRequests();
+      return;
+    }
+    if (book.heroCover != null || requestedCover == book) return;
+    requestedCover = book;
+    Cover cached = heroes.get(key(book));
+    if (cached != null) cached.attach(book, true);
+    else schedule(book, true, true);
   }
 
   private void schedule(Library.Entry entry, boolean hero, boolean priority) {
@@ -80,6 +97,7 @@ public final class LibraryRepository {
   }
 
   public void cancelRequests() {
+    requestedCover = null;
     for (Job job : new ArrayList<>(pending.values())) {
       executor.remove(job);
       job.cancel(true);

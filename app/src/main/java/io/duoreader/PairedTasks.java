@@ -12,6 +12,8 @@ public final class PairedTasks {
   private final ReaderApp app;
   private final Set<Activity> resumed = new HashSet<>();
   private final Runnable minimizePending = this::minimizeIfStillAway;
+  private final Runnable alignTasks = this::align;
+  private int released;
   private Activity leaving, externalSource;
   private boolean explicitLeave, externalLaunchHint;
   public boolean minimized;
@@ -25,6 +27,33 @@ public final class PairedTasks {
     app.libraryWatch.visible(true);
     if (leaving == activity) cancelPending();
     minimized = false;
+    if (app.releases(false) || app.releases(true)) alignSoon();
+  }
+
+  void layoutChanged() {
+    int next = app.releases(false) ? 1 : app.releases(true) ? 2 : 0;
+    if (released == next) return;
+    released = next;
+    cancelPending();
+    alignSoon();
+  }
+
+  private void alignSoon() {
+    app.main.removeCallbacks(alignTasks);
+    app.main.post(alignTasks);
+  }
+
+  private void align() {
+    if (!canRestorePanels() || resumed.isEmpty()) return;
+    boolean large = resumed.contains(app.top), small = resumed.contains(app.bottom);
+    // Bring the reading task forward before letting the other task go. This also
+    // handles switching directly from one multitasking arrangement to the other.
+    if (!large && small && !app.releases(false)) app.bottom.restorePrimary.run();
+    else if (large && !small && !app.releases(true)) app.top.attachBottom();
+    else if (large && small) {
+      if (app.releases(false)) app.top.moveTaskToBack(true);
+      if (app.releases(true)) app.bottom.moveTaskToBack(true);
+    }
   }
 
   public void paused(Activity activity) {
@@ -70,6 +99,7 @@ public final class PairedTasks {
   }
 
   private void schedule(Activity activity, boolean explicit) {
+    if (app.releases(true) || app.releases(false)) return;
     if (app.closing || minimized || activity.isFinishing() || activity.isChangingConfigurations())
       return;
     PowerManager power = (PowerManager) app.getSystemService(Context.POWER_SERVICE);
@@ -86,6 +116,7 @@ public final class PairedTasks {
     boolean explicit = explicitLeave;
     cancelPending();
     if (source == null
+        || app.releases(true) || app.releases(false)
         || app.closing
         || source.isFinishing()
         || resumed.contains(source)
