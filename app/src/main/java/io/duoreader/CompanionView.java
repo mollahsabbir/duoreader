@@ -35,6 +35,6 @@ final class CompanionView extends FrameLayout {
     canvas.drawColor(Color.BLACK);
     if (app.otherScreen == Other.BLACK || app.otherScreen == Other.APPS) return;
     if (app.mode.equals("library")) LibraryPreview.draw(this, canvas, app);
-    else if (app.otherScreen == Other.COVER) CoverTile.drawCover(this, canvas, app, app.current, false);
+    else if (app.otherScreen == Other.COVER) CoverTile.drawCover(this, canvas, app, app.current);
   }
 }

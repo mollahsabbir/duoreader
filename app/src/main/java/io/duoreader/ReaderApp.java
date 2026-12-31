@@ -225,7 +225,10 @@ public final class ReaderApp extends Application {
   }
 
   String libraryStatus() {
-    return status.isEmpty() ? entries.size() + (entries.size() == 1 ? " item" : " items") : status;
+    if (!status.isEmpty()) return status;
+    // Every sort order puts collections before documents.
+    boolean books = coverGrid && !entries.isEmpty() && !entries.get(0).folder;
+    return entries.size() + (books ? " book" : " item") + (entries.size() == 1 ? "" : "s");
   }
 
   private String folderLabel(String location) {
@@ -466,10 +469,7 @@ public final class ReaderApp extends Application {
                       if (result.get(i).uri.equals(selectedUri)) index = i;
                     selected = null;
                     if (!result.isEmpty()) selectEntry(result.get(index));
-                    status =
-                        error.isEmpty()
-                            ? (result.size() + (result.size() == 1 ? " item" : " items"))
-                            : error;
+                    status = error;
                     changed();
                   });
             });

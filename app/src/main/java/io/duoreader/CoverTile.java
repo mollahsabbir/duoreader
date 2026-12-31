@@ -6,14 +6,18 @@ import android.graphics.drawable.Drawable;
 import android.text.*;
 import android.view.View;
 
-/** Artwork fills the tile without cropping. Missing covers get a legible, themed jacket. */
+/** A uniform jacket on the shelf and a full, uncropped image on the preview display. */
 final class CoverTile extends View {
   private final ReaderApp app;
+  private final Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Path corners = new Path();
   private Library.Entry entry;
 
   CoverTile(Context context, ReaderApp app) {
     super(context);
     this.app = app;
+    outline.setStyle(Paint.Style.STROKE);
+    outline.setStrokeWidth(2.4f * getResources().getDisplayMetrics().density);
     setTag(R.id.book_row_holder, this);
   }
 
@@ -21,46 +25,54 @@ final class CoverTile extends View {
     entry = item;
     setTag(item);
     setActivated(app.selected != null && app.selected.uri.equals(item.uri));
+    boolean preview = !item.folder && !isActivated() && app.libraryPreview();
     setContentDescription(app.displayTitle(item) + (item.folder ? ", collection" : "")
-        + (isActivated() ? ", selected. Tap to open" : ", tap to preview"));
+        + (isActivated() ? ", selected" : "") + (preview ? ". Tap to preview" : ". Tap to open"));
     invalidate();
   }
 
   @Override
-  protected void onMeasure(int width, int height) {
-    int w = MeasureSpec.getSize(width);
-    setMeasuredDimension(w, Math.round(w * 1.46f));
-  }
-
-  @Override
   protected void onDraw(Canvas canvas) {
-    drawCover(this, canvas, app, entry, true);
-    if (isActivated() || isPressed()) {
-      Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
-      float d = getResources().getDisplayMetrics().density;
-      edge.setStyle(Paint.Style.STROKE);
-      edge.setStrokeWidth(3 * d);
-      edge.setColor(app.libraryTheme().stick);
-      canvas.drawRoundRect(1.5f * d, 1.5f * d, getWidth() - 1.5f * d, getHeight() - 1.5f * d,
-          5 * d, 5 * d, edge);
-    }
+    drawCover(this, canvas, app, entry);
   }
 
-  static void drawCover(View view, Canvas canvas, ReaderApp app, Library.Entry book, boolean tile) {
+  private void frame(Canvas canvas, float width, float height, float d) {
+    if (isActivated() || isPressed()) {
+      int color = app.libraryTheme().accent;
+      outline.setColor(Color.luminance(color) >= .32 ? color : 0xffbbaaff);
+      float gap = 2.6f * d;
+      canvas.drawRoundRect(-gap, -gap, width + gap, height + gap, 6 * d, 6 * d, outline);
+    }
+    corners.rewind();
+    corners.addRoundRect(0, 0, width, height, 3 * d, 3 * d, Path.Direction.CW);
+    canvas.clipPath(corners);
+    canvas.drawColor(0xff24242a);
+  }
+
+  static void drawCover(View view, Canvas canvas, ReaderApp app, Library.Entry book) {
     LibraryTheme theme = app.libraryTheme();
-    canvas.drawColor(tile ? theme.deep : Color.BLACK);
+    canvas.drawColor(Color.BLACK);
     if (book == null) return;
     Bitmap image = book.heroCover != null ? book.heroCover : book.cover;
     float d = view.getResources().getDisplayMetrics().density;
-    float w = view.getWidth(), h = view.getHeight(), inset = tile ? 4 * d : 0;
+    float w = view.getWidth(), h = view.getHeight();
     float ratio = image == null ? .69f : image.getWidth() / (float) image.getHeight();
-    float width = Math.min(w - 2 * inset, (h - 2 * inset) * ratio);
-    if (width < 1) return;
-    float height = width / ratio;
+    float width, height;
+    if (view instanceof CoverTile) {
+      // Reserve room for the outline. The frame must not resize when artwork loads.
+      width = Math.min(w - 8 * d, (h - 8 * d) * .69f);
+      height = Math.min(h - 8 * d, width * 1.5f);
+    } else {
+      width = Math.min(w, h * ratio);
+      height = width / ratio;
+    }
+    if (width < 1 || height < 1) return;
     canvas.save();
     canvas.translate((w - width) / 2, (h - height) / 2);
+    if (view instanceof CoverTile) ((CoverTile) view).frame(canvas, width, height, d);
     if (image != null) {
-      canvas.drawBitmap(image, null, new RectF(0, 0, width, height),
+      float left = (width - height * ratio) / 2;
+      canvas.drawBitmap(image, null, new RectF(left, 0, width - left, height),
           new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
     } else {
       Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);

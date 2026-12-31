@@ -16,11 +16,14 @@ public final class LibraryRepository {
           2, 2, 30, TimeUnit.SECONDS, queue, TaskExecutors.factory("reader-covers"));
   private final LinkedHashMap<String, Job> pending = new LinkedHashMap<>();
   private final LruCache<String, Metadata> metadata = new LruCache<>(256);
-  private final BitmapCache thumbnails = new BitmapCache(6 * 1024 * 1024, false);
-  private final BitmapCache heroes = new BitmapCache(4 * 1024 * 1024, true);
+  // At most fifteen thumbnails (five columns with a partial row at each end) during a scroll.
+  private final BitmapCache thumbnails = new BitmapCache(8 * 1024 * 1024, false);
+  // One portrait preview can occupy 1080 x 2160 x 4 bytes. Keep the entire image cache bounded.
+  private final BitmapCache heroes = new BitmapCache(10 * 1024 * 1024, true);
   private final Runnable publish;
   private boolean publishPending;
   private Library.Entry requestedCover;
+  private Job previewJob;
 
   public LibraryRepository(ReaderApp app) {
     this.app = app;
@@ -37,7 +40,14 @@ public final class LibraryRepository {
   }
 
   public void request(Library.Entry entry, boolean selected) {
-    if (entry.folder || app.closing || app.busy || !app.mode.equals("library")) return;
+    if (app.closing || app.busy || !app.mode.equals("library")) return;
+    if (selected && previewJob != null && !previewJob.targets.contains(entry)) {
+      pending.remove(previewJob.identity);
+      executor.remove(previewJob);
+      previewJob.cancel(true);
+      previewJob = null;
+    }
+    if (entry.folder) return;
     String identity = key(entry);
     Metadata cached = metadata.get(identity);
     if (cached != null) cached.apply(entry);
@@ -91,12 +101,14 @@ public final class LibraryRepository {
       } else return;
     }
     Job job = new Job(identity, entry, hero, app.folderGeneration);
+    if (hero) previewJob = job;
     pending.put(identity, job);
     executor.execute(job);
     if (priority && queue.remove(job)) queue.offerFirst(job);
   }
 
   public void cancelRequests() {
+    previewJob = null;
     requestedCover = null;
     for (Job job : new ArrayList<>(pending.values())) {
       executor.remove(job);
@@ -130,6 +142,7 @@ public final class LibraryRepository {
     protected void done() {
       app.main.post(
           () -> {
+            if (previewJob == this) previewJob = null;
             if (pending.get(identity) != this) return;
             pending.remove(identity);
             if (isCancelled() || generation != app.folderGeneration || app.closing) return;
@@ -166,9 +179,10 @@ public final class LibraryRepository {
 
   private Result read(Library.Entry entry, boolean hero) {
     Result result = new Result();
+    int width = hero ? 1080 : 256;
     if (DocumentFormat.of(entry.name).comic()) {
       try {
-        result.bitmap = ComicReader.cover(app, entry, hero ? 960 : 240);
+        result.bitmap = ComicReader.cover(app, entry, width);
         result.metadata = new Metadata(entry.title, "", "", result.bitmap != null);
       } catch (IOException error) {
         result.error = error.getMessage();
@@ -181,7 +195,7 @@ public final class LibraryRepository {
     }
     try (Epub book = new Epub(Library.cached(app, entry.uri, entry.modified, entry.size))) {
       if (Thread.currentThread().isInterrupted()) return result;
-      result.bitmap = book.cover(hero ? 640 : 176);
+      result.bitmap = book.cover(width);
       if (!hero)
         result.metadata =
             new Metadata(

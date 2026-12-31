@@ -66,9 +66,12 @@ final class BookListAdapter extends BaseAdapter {
       return empty;
     }
     ui.app.requestCover(entry);
-    if (parent instanceof GridView) {
+    if (parent instanceof CoverGrid) {
       CoverTile tile = recycled instanceof CoverTile
           ? (CoverTile) recycled : new CoverTile(ui.activity, ui.app);
+      int height = ((CoverGrid) parent).tileHeight;
+      if (tile.getLayoutParams() == null || tile.getLayoutParams().height != height)
+        tile.setLayoutParams(new AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height));
       tile.bind(entry);
       return tile;
     }

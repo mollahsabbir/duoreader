@@ -472,8 +472,9 @@ public final class ComicReader {
             app, entry.uri, entry.modified, entry.size, 2L * 1024 * 1024 * 1024, "comic");
     try (ComicArchive archive =
         ComicArchive.open(file, DocumentFormat.of(entry.name), app.getCacheDir())) {
-      Bitmap bitmap = archive.decode(0, size, size * 2);
-      float scale = Math.min(1, size / (float) Math.max(bitmap.getWidth(), bitmap.getHeight()));
+      Bitmap bitmap = archive.decode(0, size, size * 2, size > 512, null);
+      float scale = Math.min(1, Math.min(size / (float) bitmap.getWidth(),
+          size * 2f / bitmap.getHeight()));
       if (scale == 1) return bitmap;
       Bitmap resized =
           Bitmap.createScaledBitmap(

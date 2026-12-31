@@ -266,7 +266,8 @@ public final class Epub implements Closeable {
     o.inJustDecodeBounds = true;
     BitmapFactory.decodeByteArray(data, 0, data.length, o);
     o.inSampleSize = 1;
-    while (o.outWidth / o.inSampleSize > width * 2 || o.outHeight / o.inSampleSize > height * 2)
+    while (o.outWidth / o.inSampleSize > width * 2 || o.outHeight / o.inSampleSize > height * 2
+        || (long) (o.outWidth / o.inSampleSize) * (o.outHeight / o.inSampleSize) > 4_000_000)
       o.inSampleSize *= 2;
     o.inJustDecodeBounds = false;
     Bitmap bitmap = BitmapFactory.decodeByteArray(data, 0, data.length, o);

@@ -56,7 +56,7 @@ public final class ReaderUi {
   BookListAdapter adapter;
   TextView libraryStatus, pathLabel, readingStatus;
   Button resumeButton;
-  private Button sortButton;
+  private Button sortButton, shelfParent;
   private ArrayList<Library.Entry> renderedEntries;
   private boolean restoringList;
   private int iconSet;
@@ -282,15 +282,15 @@ public final class ReaderUi {
       }
       libraryStatus.setText(app.libraryStatus());
       boolean hasPreviewScreen = app.libraryPreview();
-      libraryStatus.setVisibility(!hasPreviewScreen || app.busy || app.entries.isEmpty()
+      libraryStatus.setVisibility(builtGrid || !hasPreviewScreen || app.busy || app.entries.isEmpty()
           ? View.VISIBLE : View.GONE);
       pathLabel.setText(app.folderLabel());
       pathLabel.setContentDescription(app.folderTrail());
       sortButton.setContentDescription("Sort books and collections. Current order, " + app.librarySort.label);
-      resumeButton.setVisibility(
+      if (builtGrid) shelfParent.setVisibility(app.folders.isEmpty() ? View.GONE : View.VISIBLE);
+      else resumeButton.setVisibility(
           app.current != null || !app.prefs.getString("lastUri", "").isEmpty()
-              ? View.VISIBLE
-              : View.GONE);
+              ? View.VISIBLE : View.GONE);
       if (changed) {
         final ArrayList<Library.Entry> items = app.entries;
         final AbsListView target = list;
@@ -310,10 +310,42 @@ public final class ReaderUi {
     }
   }
 
-  void buildLibrary() {
-    LinearLayout body = column();
-    body.setPadding(dp(6), dp(3), dp(6), dp(3));
-    root.addView(body, new FrameLayout.LayoutParams(-1, -1));
+  private Button shelfAction(LinearLayout bar, String icon, String description, Runnable action) {
+    Button b = button("", action);
+    b.setContentDescription(description);
+    b.setTooltipText(description);
+    b.setBackground(controlBackground(Color.TRANSPARENT, 0xff282830, Color.TRANSPARENT));
+    int size = dp(22), padding = (dp(48) - size) / 2;
+    b.setCompoundDrawables(ReaderIcons.icon(icon, Color.WHITE, size), null, null, null);
+    b.setPadding(padding, 0, padding, 0);
+    bar.addView(b, new LinearLayout.LayoutParams(dp(48), dp(48)));
+    return b;
+  }
+
+  private void shelfToolbar(LinearLayout body) {
+    resumeButton = null;
+    LinearLayout bar = row();
+    bar.setPadding(dp(8), 0, dp(8), 0);
+    shelfParent = shelfAction(bar, "chevron", "Parent folder", app::parent);
+    LinearLayout labels = column();
+    labels.setPadding(dp(7), 0, dp(4), 0);
+    pathLabel = text(app.folderLabel(), 19, Color.WHITE);
+    pathLabel.setTypeface(Typeface.create("sans-serif-medium", 0));
+    pathLabel.setSingleLine(true);
+    pathLabel.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+    labels.addView(pathLabel);
+    libraryStatus.setSingleLine(true);
+    libraryStatus.setEllipsize(TextUtils.TruncateAt.END);
+    labels.addView(libraryStatus);
+    bar.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+    sortButton = shelfAction(bar, "sort", "Sort books and collections", this::sortLibrary);
+    shelfAction(bar, "contents", "Switch to list", () -> app.setCoverGrid(false));
+    shelfAction(bar, "more", "Library menu", this::readerMenu);
+    body.addView(bar, new LinearLayout.LayoutParams(-1, dp(56)));
+  }
+
+  private void listToolbar(LinearLayout body) {
+    shelfParent = null;
     LinearLayout toolbar = row();
     Button parent = button("‹", app::parent);
     parent.setContentDescription("Parent folder");
@@ -326,33 +358,35 @@ public final class ReaderUi {
     toolbar.addView(pathLabel, new LinearLayout.LayoutParams(0, dp(48), 1));
     resumeButton = libraryAction(toolbar, "Resume", "Continue last book", this::continueReading);
     sortButton = libraryAction(toolbar, "Sort", "Sort books and collections", this::sortLibrary);
-    Button toggle = libraryAction(toolbar, "", builtGrid ? "Switch to list" : "Switch to covers",
-        () -> app.setCoverGrid(!app.coverGrid));
+    Button toggle = libraryAction(toolbar, "", "Switch to covers", () -> app.setCoverGrid(true));
     toggle.setPadding(dp(13), 0, dp(13), 0);
-    toggle.setCompoundDrawables(ReaderIcons.icon(builtGrid ? "contents" : "grid", ink(), dp(22)),
+    toggle.setCompoundDrawables(ReaderIcons.icon("grid", ink(), dp(22)),
         null, null, null);
     toggle.setTooltipText(toggle.getContentDescription());
     libraryAction(toolbar, "+", "Create collection or document", app.libraryManager::createMenu);
     libraryAction(toolbar, "Menu", "Library menu", this::readerMenu);
     body.addView(toolbar);
+  }
+
+  void buildLibrary() {
+    LinearLayout body = column();
+    root.addView(body, new FrameLayout.LayoutParams(-1, -1));
+    libraryStatus = text(app.status, 12, builtGrid ? 0xffbcbcc4 : muted());
     if (builtGrid) {
-      GridView grid = new GridView(activity);
-      grid.setColumnWidth(dp(96));
-      grid.setNumColumns(GridView.AUTO_FIT);
-      grid.setHorizontalSpacing(dp(5));
-      grid.setVerticalSpacing(dp(5));
-      grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-      grid.setSelector(new ColorDrawable(Color.TRANSPARENT));
-      list = grid;
+      body.setBackgroundColor(Color.BLACK);
+      shelfToolbar(body);
+      list = new CoverGrid(this);
     } else {
+      body.setPadding(dp(6), dp(3), dp(6), dp(3));
+      listToolbar(body);
       ListView rows = new ListView(activity);
       rows.setDivider(new ColorDrawable(Color.TRANSPARENT));
       rows.setDividerHeight(dp(2));
       rows.setSelector(controlBackground());
+      rows.setPadding(dp(2), dp(2), dp(2), dp(2));
+      rows.setClipToPadding(false);
       list = rows;
     }
-    list.setPadding(dp(2), dp(2), dp(2), dp(2));
-    list.setClipToPadding(false);
     list.setChoiceMode(ListView.CHOICE_MODE_NONE);
     list.setCacheColorHint(Color.TRANSPARENT);
     adapter = new BookListAdapter(this);
@@ -364,7 +398,7 @@ public final class ReaderUi {
                 + "Choose your books folder in Preferences,\n"
                 + "or open a collection above.",
             14,
-            muted());
+            builtGrid ? 0xffbcbcc4 : muted());
     empty.setGravity(Gravity.CENTER);
     empty.setPadding(dp(20), dp(25), dp(20), dp(25));
     body.addView(empty, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -401,11 +435,12 @@ public final class ReaderUi {
 
           public void onNothingSelected(AdapterView<?> p) {}
         });
-    libraryStatus = text(app.status, 12, muted());
-    libraryStatus.setPadding(dp(4), dp(2), dp(4), dp(2));
-    libraryStatus.setMaxLines(2);
-    libraryStatus.setEllipsize(TextUtils.TruncateAt.END);
-    body.addView(libraryStatus);
+    if (!builtGrid) {
+      libraryStatus.setPadding(dp(4), dp(2), dp(4), dp(2));
+      libraryStatus.setMaxLines(2);
+      libraryStatus.setEllipsize(TextUtils.TruncateAt.END);
+      body.addView(libraryStatus);
+    }
     if (!app.entries.isEmpty()) {
       list.setSelection(app.selectedIndex());
       list.requestFocusFromTouch();
@@ -2051,9 +2086,10 @@ public final class ReaderUi {
       }
     } else {
       if (arrow) {
-        if (list instanceof GridView) {
+        if (list instanceof CoverGrid) {
           if (!app.loadingFolder && !app.busy && !app.entries.isEmpty()) {
-            int index = app.selectedIndex(), columns = Math.max(1, ((GridView) list).getNumColumns());
+            CoverGrid shelf = (CoverGrid) list;
+            int index = app.selectedIndex(), columns = Math.max(1, shelf.getNumColumns());
             int next = index;
             if (key == KeyEvent.KEYCODE_DPAD_LEFT && index % columns > 0) next--;
             if (key == KeyEvent.KEYCODE_DPAD_RIGHT && index % columns < columns - 1) next++;
@@ -2061,8 +2097,8 @@ public final class ReaderUi {
             if (key == KeyEvent.KEYCODE_DPAD_DOWN && (index / columns + 1) * columns < app.entries.size())
               next += columns;
             next = Math.min(app.entries.size() - 1, next);
-            list.requestFocusFromTouch();
-            list.setSelection(next);
+            shelf.requestFocusFromTouch();
+            shelf.reveal(next);
             preview(app.entries.get(next));
           }
           return true;

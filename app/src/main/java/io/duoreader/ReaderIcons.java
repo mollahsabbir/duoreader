@@ -123,6 +123,11 @@ public final class ReaderIcons {
           if (kind.equals("contents")) canvas.drawCircle(4, y, .65f, paint);
           line(canvas, kind.equals("contents") ? 9 : 3, y, 21, y);
         }
+      } else if (kind.equals("more")) {
+        paint.setStyle(Paint.Style.FILL);
+        for (int y = 5; y <= 19; y += 7) canvas.drawCircle(12, y, 1.65f, paint);
+      } else if (kind.equals("chevron")) {
+        line(canvas, 15, 4, 7, 12, 15, 20);
       } else if (kind.equals("back")) {
         line(canvas, 10, 5, 3, 12, 10, 19);
         line(canvas, 3, 12, 21, 12);
