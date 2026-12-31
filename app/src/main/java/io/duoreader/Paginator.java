@@ -63,7 +63,7 @@ public final class Paginator {
             + ":"
             + app.bottomHeight
             + ":"
-            + app.screens + ":" + app.stacked();
+            + app.screens + ":" + app.stacked() + ":" + app.screens.smallFirst(app.rotation);
     if (document != app.book || !typography.equals(style)) {
       document = app.book;
       typography = style;
@@ -284,10 +284,11 @@ public final class Paginator {
             || cursor.chapter == anchor.chapter && cursor.offset >= anchor.offset) break;
         previous = cursor;
         rememberSpread(cursor);
-        ReaderApp.Page first = screenPage(cursor, app.screens == ReadingScreens.SMALL);
+        boolean smallFirst = app.screens.smallFirst(app.rotation);
+        ReaderApp.Page first = screenPage(cursor, smallFirst);
         if (app.end(first.next)) break;
         ReaderApp.Location next = app.screens.step(app.stackedReading) == 1
-            ? first.next : screenPage(first.next, true).next;
+            ? first.next : screenPage(first.next, !smallFirst).next;
         if (next.equals(cursor)) break;
         cursor = next;
       }

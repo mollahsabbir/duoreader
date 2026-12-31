@@ -123,6 +123,8 @@ public final class PairedTasks {
         || externalSource != null && !explicit) return;
     if (source != app.top && source != app.bottom) return;
     minimized = true;
+    app.opening.stop();
+    app.comics.transition.cancel();
     app.turns.cancel();
     app.controller.cancel();
     app.save();

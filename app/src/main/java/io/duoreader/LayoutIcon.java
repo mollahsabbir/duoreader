@@ -105,6 +105,15 @@ final class LayoutIcon extends Drawable {
 
   private void numbered(Canvas canvas, int x, int page) {
     paint.setStyle(Paint.Style.STROKE);
+    if (!ReadingOrientation.swapsAxes(rotation)) {
+      canvas.drawRoundRect(x + 6, 1, x + 27, 29, 2, 2, paint);
+      canvas.drawLine(x + 6, 15, x + 27, 15, paint);
+      paint.setStyle(Paint.Style.FILL);
+      canvas.drawText(String.valueOf(page), x + 16.5f, 12, paint);
+      canvas.drawText(String.valueOf(page + 1), x + 16.5f, 26, paint);
+      paint.setStyle(Paint.Style.STROKE);
+      return;
+    }
     canvas.drawRoundRect(x, 4, x + 33, 26, 2, 2, paint);
     canvas.drawLine(x + 16.5f, 4, x + 16.5f, 26, paint);
     paint.setStyle(Paint.Style.FILL);

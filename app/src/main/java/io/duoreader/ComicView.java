@@ -22,8 +22,9 @@ final class ComicView extends View {
     this.app = app;
     this.lower = lower;
     touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
-    setContentDescription(lower ? "Second comic page. Pinch to zoom, drag to pan, or tap for controls."
-        : "First comic page. Pinch to zoom and drag to pan.");
+    // Controller focus would otherwise tint the whole scan with Android's button highlight.
+    setDefaultFocusHighlightEnabled(false);
+    setContentDescription("Comic page. Pinch to zoom and drag to pan.");
     setOnClickListener(v -> {
       if (lower || app.screens.single()) app.comics.toggleControls();
     });
@@ -39,6 +40,7 @@ final class ComicView extends View {
   protected void onDraw(Canvas canvas) {
     canvas.drawColor(app.pageColor());
     Bitmap bitmap = app.comics.page(lower);
+    if (app.comics.transition.draw(canvas, lower, bitmap, getWidth(), getHeight())) return;
     if (bitmap != null && !bitmap.isRecycled()) {
       viewport.layout(getWidth(), getHeight(), bitmap);
       canvas.drawBitmap(bitmap, null, viewport.bounds, paint);
@@ -64,12 +66,15 @@ final class ComicView extends View {
     paint.setTextSize(11 * getResources().getDisplayMetrics().scaledDensity);
     paint.setTextAlign(Paint.Align.RIGHT);
     canvas.drawText(app.comics.label(lower), getWidth() - 12, getHeight() - 12, paint);
+    if (bitmap != null) app.opening.draw(canvas, getWidth(), getHeight(), lower);
   }
 
   @Override
   public boolean onTouchEvent(MotionEvent event) {
     int action = event.getActionMasked();
     if (action == MotionEvent.ACTION_DOWN) {
+      app.opening.stop();
+      app.comics.transition.cancel();
       stopAnimation();
       tracking = true;
       pinched = moved = false;
@@ -87,7 +92,8 @@ final class ComicView extends View {
       tracking = false;
       if (action == MotionEvent.ACTION_UP && (lower || app.screens.single()) && !pinched) {
         float dx = event.getX() - downX, dy = event.getY() - downY;
-        boolean vertical = app.stacked() && Math.abs(dy) > Math.abs(dx);
+        boolean vertical = (app.stacked() || app.screens.vertical(app.rotation))
+            && Math.abs(dy) > Math.abs(dx);
         float travel = vertical ? dy : dx;
         if (startedAtFit && (vertical || Math.abs(dx) > Math.abs(dy))
             && Math.abs(travel) > (vertical ? getHeight() : getWidth()) * .12f)

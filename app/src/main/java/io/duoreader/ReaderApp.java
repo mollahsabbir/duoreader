@@ -35,6 +35,7 @@ public final class ReaderApp extends Application {
   public boolean previewLoading, loadingFolder, closing;
   public final ArrayList<Runnable> listeners = new ArrayList<>();
   public final SpreadTurn turns = new SpreadTurn(this);
+  final OpeningLight opening = new OpeningLight(this);
   public final PairedTasks pairedTasks = new PairedTasks(this);
   final LibraryWatch libraryWatch = new LibraryWatch(this);
   public final Paginator paginator = new Paginator(this);
@@ -150,7 +151,7 @@ public final class ReaderApp extends Application {
     lowerFontSize = prefs.getInt("lowerFontSize", fontSize);
     margin = prefs.getInt("margin", 24);
     spacing = prefs.getFloat("spacing", 1.4f);
-    animate = true;
+    animate = prefs.getBoolean("animate", true);
     awake = prefs.getBoolean("awake", true);
     brightness = prefs.getFloat("brightness", -1f);
     matchScreens = prefs.getBoolean("matchScreens", false);
@@ -249,6 +250,7 @@ public final class ReaderApp extends Application {
     libraryRepository.updateReadingCover();
     for (Runnable r : new ArrayList<>(listeners)) r.run();
     pairedTasks.layoutChanged();
+    opening.update();
   }
 
   boolean readingDocument() {
@@ -519,6 +521,7 @@ public final class ReaderApp extends Application {
   public void open(Library.Entry entry) {
     if (busy || closing || libraryManager.isWorking()) return;
     cancelIndexJump();
+    controller.cancel();
     turns.cancel();
     libraryRepository.cancelRequests();
     TaskExecutors.cancel(previewTask, previews);
@@ -731,10 +734,11 @@ public final class ReaderApp extends Application {
   public void paginate() {
     if (book == null) return;
     try {
-      Page first = paginator.screenPage(position, screens == ReadingScreens.SMALL);
-      Page second = screens.single() || end(first.next) ? null : paginator.screenPage(first.next, true);
-      topPage = screens == ReadingScreens.SMALL ? null : first;
-      bottomPage = screens == ReadingScreens.SMALL ? first : second;
+      boolean smallFirst = screens.smallFirst(rotation);
+      Page first = paginator.screenPage(position, smallFirst);
+      Page second = screens.single() || end(first.next) ? null : paginator.screenPage(first.next, !smallFirst);
+      topPage = smallFirst ? second : first;
+      bottomPage = smallFirst ? first : second;
       position = first.start;
       paginator.rememberSpread(position);
     } catch (Exception e) {
@@ -743,8 +747,17 @@ public final class ReaderApp extends Application {
     }
   }
 
+  Page firstPage() {
+    return screens.smallFirst(rotation) ? bottomPage : topPage;
+  }
+
+  Page secondPage() {
+    return screens.smallFirst(rotation) ? topPage : bottomPage;
+  }
+
   public Location spreadEnd() {
-    return bottomPage != null ? bottomPage.next : topPage != null ? topPage.next : position;
+    Page last = secondPage() != null ? secondPage() : firstPage();
+    return last == null ? position : last.next;
   }
 
   void setStackedReading(boolean stacked) {
@@ -770,7 +783,6 @@ public final class ReaderApp extends Application {
       libraryRepository.request(selected, true);
       requestPreview(selected);
     }
-    if (mode.equals("comic")) comics.layoutChanged();
     appearance();
   }
 
@@ -802,7 +814,7 @@ public final class ReaderApp extends Application {
       if (direction > 0 && controls != null) controls.toast("You’ve reached the end of this book");
       return;
     }
-    if (animate) turns.start(direction);
+    if (motionEnabled()) turns.start(direction);
     else {
       if (controls != null) controls.hideControls();
       commitTurn(direction, next);
@@ -812,7 +824,7 @@ public final class ReaderApp extends Application {
   public Location turnTarget(int direction) {
     if (direction > 0) {
       Location next = forward.peekLast();
-      if (next == null) next = stacked() && topPage != null ? topPage.next : spreadEnd();
+      if (next == null) next = stacked() && firstPage() != null ? firstPage().next : spreadEnd();
       return end(next) ? null : next;
     }
     if (position.chapter == 0 && position.offset == 0) return null;
@@ -865,7 +877,7 @@ public final class ReaderApp extends Application {
     Epub source = book;
     Location origin = position;
     int generation = ++indexGeneration;
-    int width = screens == ReadingScreens.SMALL ? bottomWidth : topWidth, height = imageHeight();
+    int width = screens.smallFirst(rotation) ? bottomWidth : topWidth, height = imageHeight();
     indexTask = worker.submit(() -> {
       try {
         int start = link == null ? offset : source.anchor(link);
@@ -930,6 +942,7 @@ public final class ReaderApp extends Application {
   }
 
   public void close() {
+    opening.stop();
     turns.cancel();
     comics.suspend();
     save();
@@ -988,7 +1001,7 @@ public final class ReaderApp extends Application {
 
   public int progressPercent() {
     if (comics.active()) return comics.progress();
-    return book == null ? 0 : spreadPercent(topPage, bottomPage);
+    return book == null ? 0 : spreadPercent(firstPage(), secondPage());
   }
 
   static int spreadPercent(Page first, Page second) {
@@ -1067,7 +1080,12 @@ public final class ReaderApp extends Application {
     super.onTrimMemory(level);
   }
 
+  boolean motionEnabled() {
+    return animate && android.animation.ValueAnimator.areAnimatorsEnabled();
+  }
+
   public void appearance() {
+    opening.stop();
     endSelections();
     ReaderSettings.sanitize(this);
     typography.refresh();
@@ -1094,6 +1112,7 @@ public final class ReaderApp extends Application {
         .putInt("rotation", rotation)
         .remove("dpadBottom")
         .apply();
+    if (mode.equals("comic")) comics.layoutChanged();
     if (mode.equals("reading")) paginate();
     save();
     changed();
@@ -1102,13 +1121,14 @@ public final class ReaderApp extends Application {
     if (bottom != null) bottom.windowSettings();
   }
 
-  Page firstPage() {
-    return screens == ReadingScreens.SMALL ? bottomPage : topPage;
-  }
-
   public void bookmark() {
     if (mode.equals("comic")) bookmarkPage(new Location(0, comics.index()), null);
-    else bookmarkPage(position, topPage != null ? topPage : bottomPage);
+    else bookmarkPage(position, firstPage());
+  }
+
+  void bookmarkLargePage() {
+    if (screens.single()) bookmark();
+    else if (topPage != null) bookmarkPage(topPage.start, topPage);
   }
 
   public void bookmarkSmallPage() {
@@ -1214,7 +1234,7 @@ public final class ReaderApp extends Application {
 
   public ArrayList<Match> sentences() {
     ArrayList<Match> result = new ArrayList<>();
-    for (Page p : new Page[] {topPage, bottomPage})
+    for (Page p : new Page[] {firstPage(), secondPage()})
       if (p != null) {
         String text = p.text.toString();
         BreakIterator split = BreakIterator.getSentenceInstance(Locale.getDefault());

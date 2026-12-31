@@ -52,6 +52,15 @@ enum ReadingScreens {
     return this == BOTH || lower == (this == SMALL);
   }
 
+  // The physical small panel moves to the top at 180° and to the left at 270°.
+  boolean smallFirst(int rotation) {
+    return this == SMALL || this == BOTH && rotation >= 180;
+  }
+
+  boolean vertical(int rotation) {
+    return this == BOTH && !ReadingOrientation.swapsAxes(rotation);
+  }
+
   int step(boolean stacked) {
     return single() || stacked ? 1 : 2;
   }

@@ -1324,7 +1324,7 @@ public final class ReaderUi {
         app.bookmarkSmallPage();
         break;
       case FIRST_BOOKMARK:
-        app.bookmark();
+        app.bookmarkLargePage();
         break;
       case CONTENTS:
         contents();
@@ -1694,6 +1694,11 @@ public final class ReaderUi {
     summary.setPadding(dp(5), dp(1), dp(5), dp(9));
     body.addView(summary);
     option(body, "Reading buttons", this::keybindings);
+    option(body, "Page animations  ·  " + (app.animate ? "On" : "Off"), () -> {
+      app.animate = !app.animate;
+      app.appearance();
+      preferences();
+    });
     option(body, "Text size by screen", this::advancedDisplay);
     LinearLayout views = ScreenLayoutPanel.section(this, body, "Library view");
     for (boolean covers : new boolean[]{false, true}) {

@@ -3,7 +3,8 @@ package io.duoreader;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
-import android.view.animation.LinearInterpolator;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 
 /** One clock for both pages. A held drag previews a turn without changing the saved place. */
 public final class SpreadTurn {
@@ -25,14 +26,15 @@ public final class SpreadTurn {
     if (active || app.book == null || app.busy || !app.mode.equals("reading")) return false;
     target = app.turnTarget(dir);
     if (target == null) return false;
+    app.opening.stop();
     try {
-      boolean small = app.screens == ReadingScreens.SMALL;
+      boolean small = app.screens.smallFirst(app.rotation);
       ReaderApp.Page first = app.paginator.screenPage(target, small);
       ReaderApp.Page second =
           app.screens.single() || app.end(first.next)
               ? null
-              : app.paginator.screenPage(first.next, true);
-      upper = small || app.top == null ? null : app.top.paper;
+              : app.paginator.screenPage(first.next, !small);
+      upper = !app.screens.showsPage(false) || app.top == null ? null : app.top.paper;
       lower = !app.screens.showsPage(true) || app.controls == null ? null : app.controls.paper;
       direction = dir;
       active = true;
@@ -40,7 +42,10 @@ public final class SpreadTurn {
       int percent = ReaderApp.spreadPercent(first, second);
       originY = finger ? .5f : .92f;
       tilt = 0;
-      if (upper != null) upper.prepareTurn(first, percent, app.bookmarkedAt(first.start), dir);
+      if (upper != null) {
+        ReaderApp.Page page = small ? second : first;
+        upper.prepareTurn(page, percent, page != null && app.bookmarkedAt(page.start), dir);
+      }
       if (lower != null) {
         ReaderApp.Page page = small ? first : second;
         lower.prepareTurn(page, percent, page != null && app.bookmarkedAt(page.start), dir);
@@ -56,7 +61,7 @@ public final class SpreadTurn {
   }
 
   public void start(int dir) {
-    if (prepare(dir, false)) settle(1, true, app.stacked() || app.screens.single() ? 240 : 400);
+    if (prepare(dir, false)) settle(1, true, app.stacked() || app.screens.single() ? 260 : 420, false);
   }
 
   public boolean beginDrag(int dir) {
@@ -70,7 +75,7 @@ public final class SpreadTurn {
       return;
     }
     // The crease travels half as far as the held edge; that edge moves with the finger.
-    frame(Math.max(0, Math.min(.5f, amount * .25f)));
+    frame(Math.max(0, Math.min(.5f, amount * (app.screens.single() ? .5f : .25f))));
   }
 
   public void drag(float amount, float origin, float angle) {
@@ -89,7 +94,7 @@ public final class SpreadTurn {
       float extent = lower != null ? lower.dragExtent() : upper != null ? upper.dragExtent() : 960;
       float speed = Math.min(4, Math.abs(pixelsPerSecond) / extent);
       long total = app.stacked() ? 280 : Math.round(760 - 540 * Math.min(1, speed / 3));
-      settle(commit ? 1 : 0, commit, total);
+      settle(commit ? 1 : 0, commit, total, true);
     }
   }
 
@@ -98,17 +103,18 @@ public final class SpreadTurn {
     float first = Math.max(0, Math.min(1, progress * 2)),
         second = Math.max(0, Math.min(1, progress * 2 - 1));
     boolean together = app.stacked() || app.screens.single();
-    upperProgress = together ? progress : (direction > 0 ? second : first);
-    lowerProgress = together ? progress : (direction > 0 ? first : second);
+    boolean smallLifts = (direction > 0) != app.screens.smallFirst(app.rotation);
+    upperProgress = together ? progress : (smallLifts ? second : first);
+    lowerProgress = together ? progress : (smallLifts ? first : second);
     if (upper != null) upper.turnFrame(upperProgress, originY, tilt);
     if (lower != null) lower.turnFrame(lowerProgress, originY, tilt);
   }
 
-  private void settle(float end, boolean commit, long total) {
+  private void settle(float end, boolean commit, long total, boolean released) {
     lastSettleDuration = Math.max(90, Math.round(total * Math.abs(end - progress)));
     animator = ValueAnimator.ofFloat(progress, end);
     animator.setDuration(lastSettleDuration);
-    animator.setInterpolator(new LinearInterpolator());
+    animator.setInterpolator(released ? new DecelerateInterpolator() : new AccelerateDecelerateInterpolator());
     animator.addUpdateListener(a -> frame((float) a.getAnimatedValue()));
     animator.addListener(
         new AnimatorListenerAdapter() {
@@ -133,7 +139,7 @@ public final class SpreadTurn {
     upper = null;
     lower = null;
     if (commit) app.commitTurn(dir, next);
-    if (pending != 0) app.main.post(() -> app.turn(pending));
+    if (pending != 0 && commit && app.mode.equals("reading")) app.turn(pending);
   }
 
   private void stopAnimator() {

@@ -97,6 +97,9 @@ public final class ComicZoomTests extends FeatureTest {
       touch(upper, MotionEvent.ACTION_UP, .8f, .85f);
       pixels[1] = centerPixel(upper);
     });
+    check("Focused comic pages retain the original scan colors",
+        !upper.getDefaultFocusHighlightEnabled() && !lower.getDefaultFocusHighlightEnabled()
+            && pixels[0] == Color.WHITE);
     check("Dragging the magnified scan reveals a different panel on the larger screen",
         pixels[0] == Color.WHITE && pixels[1] != pixels[0]
             && upper.viewport.panX > 0 && upper.viewport.panY > 0);

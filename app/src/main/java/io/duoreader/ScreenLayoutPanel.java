@@ -97,8 +97,11 @@ final class ScreenLayoutPanel {
   private void refresh() {
     dual.setVisibility(pages.single() ? View.GONE : View.VISIBLE);
     single.setVisibility(pages.single() ? View.VISIBLE : View.GONE);
-    turnHint.setText(stacked ? "Keep the second page in view and bring in one new page."
-        : "Turn both pages together, like an open book.");
+    boolean vertical = !ReadingOrientation.swapsAxes(rotation);
+    turnHint.setText(stacked ? (vertical ? "Slide the bottom page up and bring in one new page."
+        : "Slide the right page left and bring in one new page.")
+        : (vertical ? "Turn the spread upward across the hinge."
+            : "Turn both pages together, like an open book."));
     areaHint.setText(equal ? "Fit the large page to the small screen’s shape, with black borders."
         : "Use all available space on each display.");
     String spare = pages == ReadingScreens.SMALL ? "large" : "small";

@@ -35,6 +35,7 @@ public final class ReaderIcons {
     if (label.equals("Browse other screen")) return "display";
     if (label.startsWith("Select passage")) return "select-all";
     if (label.startsWith("Reading buttons")) return "keys";
+    if (label.startsWith("Page animations")) return "motion";
     if (label.equals("Button guide")) return "help";
     if (label.startsWith("Save")) return "save";
     if (label.equals("Contents") || label.equals("Pages")) return "contents";
@@ -97,6 +98,12 @@ public final class ReaderIcons {
       Path p = new Path();
       if (kind.equals("check")) {
         line(canvas, 4, 12, 10, 18, 21, 5);
+      } else if (kind.equals("motion")) {
+        line(canvas, 8, 3, 21, 3, 21, 14, 14, 21, 8, 21, 8, 3);
+        line(canvas, 14, 21, 14, 14, 21, 14);
+        line(canvas, 2, 8, 5, 8);
+        line(canvas, 1, 12, 5, 12);
+        line(canvas, 3, 16, 5, 16);
       } else if (kind.equals("grid")) {
         for (int x : new int[] {3, 14})
           for (int y : new int[] {3, 14})

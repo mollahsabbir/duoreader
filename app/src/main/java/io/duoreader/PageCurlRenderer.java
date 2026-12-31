@@ -45,6 +45,11 @@ final class PageCurlRenderer {
       float origin,
       float tilt,
       int paperColor) {
+    draw(canvas, before, after, progress, direction, origin, tilt, paperColor, false);
+  }
+
+  void draw(Canvas canvas, Bitmap before, Bitmap after, float progress, int direction,
+      float origin, float tilt, int paperColor, boolean vertical) {
     bitmapPaint.setAlpha(255);
     if (progress <= 0) {
       canvas.drawBitmap(before, 0, 0, bitmapPaint);
@@ -52,7 +57,9 @@ final class PageCurlRenderer {
     }
     canvas.drawBitmap(after, 0, 0, bitmapPaint);
     if (progress >= 1) return;
-    geometry.update(before.getWidth(), before.getHeight(), progress, direction, origin, tilt);
+    if (vertical)
+      geometry.vertical(before.getWidth(), before.getHeight(), progress, direction, origin, tilt);
+    else geometry.update(before.getWidth(), before.getHeight(), progress, direction, origin, tilt);
     outline(front, Float.NEGATIVE_INFINITY, 0);
     outline(back, 0, Float.POSITIVE_INFINITY);
     texture(canvas, before, Float.NEGATIVE_INFINITY, -geometry.halfBand, false);
