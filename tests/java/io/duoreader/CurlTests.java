@@ -20,6 +20,13 @@ public final class CurlTests extends FeatureTest {
   }
 
   void geometryAndPixels() throws Exception {
+    double maxError = 0;
+    for (int radius = 1; radius <= 144; radius++) {
+      int count = PageCurlRenderer.strips(radius);
+      maxError = Math.max(maxError, radius * (1 - Math.cos(Math.PI / (4 * count))));
+    }
+    check("Adaptive curve stays within a third of a pixel on both panels",
+        maxError < 1.0 / 3 && PageCurlRenderer.strips(144) < 16);
     Bitmap before = Bitmap.createBitmap(1000, 1400, Bitmap.Config.ARGB_8888),
         after = Bitmap.createBitmap(1000, 1400, Bitmap.Config.ARGB_8888),
         frame = Bitmap.createBitmap(1000, 1400, Bitmap.Config.ARGB_8888);

@@ -357,7 +357,8 @@ public final class PaperView extends TextView {
     turn = progress;
     curlOriginY = origin;
     curlTilt = angle;
-    postInvalidateOnAnimation();
+    // Both views already share the animation callback. Draw in its frame.
+    invalidate();
   }
 
   public void finishTurn() {
