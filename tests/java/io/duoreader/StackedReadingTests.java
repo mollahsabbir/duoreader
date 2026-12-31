@@ -15,10 +15,10 @@ public final class StackedReadingTests extends FeatureTest {
   }
 
   private void selectMode(boolean stacked) {
-    String before = app.stackedReading ? "Stacked" : "Book spread";
-    String choice = stacked ? "Stacked  ·  One screen per turn" : "Book spread  ·  Two screens per turn";
-    ui(() -> app.controls.findButton(app.controls.dialogSurface, "Page turns  ·  " + before).performClick());
+    String choice = stacked ? "One page" : "Two pages";
+    ui(() -> app.controls.findButton(app.controls.dialogSurface, "Screen layout").performClick());
     ui(() -> app.controls.findButton(app.controls.dialogSurface, choice).performClick());
+    ui(() -> app.controls.findButton(app.controls.dialogSurface, "Apply").performClick());
   }
 
   private void button(int key) {

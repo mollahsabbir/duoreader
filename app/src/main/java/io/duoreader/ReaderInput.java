@@ -1,11 +1,14 @@
 package io.duoreader;
 
 import android.os.SystemClock;
+import android.view.FocusFinder;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
 
-/** A Duo held counterclockwise as a book has its physical D-pad at the bottom. */
+/** Rotate physical directions once before routing them to the active display. */
 public final class ReaderInput {
   /** Marker survives in-process forwarding to the other activity or a dialog. */
   public static final class ScreenKey extends KeyEvent {
@@ -39,11 +42,11 @@ public final class ReaderInput {
   }
 
   public static KeyEvent orient(KeyEvent event, int rotation) {
-    int source = event.getSource();
     if (event instanceof ScreenKey) return event;
     boolean controller =
         event.isFromSource(InputDevice.SOURCE_GAMEPAD)
-            || event.isFromSource(InputDevice.SOURCE_JOYSTICK);
+            || event.isFromSource(InputDevice.SOURCE_JOYSTICK)
+            || event.isFromSource(InputDevice.SOURCE_DPAD) && event.getDeviceId() >= 0;
     InputDevice device = event.getDevice();
     if (!controller && device != null)
       controller = device.getName().contains("Retroid Pocket Controller");
@@ -55,6 +58,24 @@ public final class ReaderInput {
       if (directions[i] == key) mapped = directions[ReadingOrientation.direction(i, rotation)];
     if (mapped == key) return event;
     return new ScreenKey(event, mapped);
+  }
+
+  // FocusFinder must see the unrotated content bounds. The key has already been remapped.
+  static boolean moveFocus(ViewGroup content, KeyEvent event) {
+    if (content == null) return false;
+    int direction;
+    switch (event.getKeyCode()) {
+      case KeyEvent.KEYCODE_DPAD_UP: direction = View.FOCUS_UP; break;
+      case KeyEvent.KEYCODE_DPAD_RIGHT: direction = View.FOCUS_RIGHT; break;
+      case KeyEvent.KEYCODE_DPAD_DOWN: direction = View.FOCUS_DOWN; break;
+      case KeyEvent.KEYCODE_DPAD_LEFT: direction = View.FOCUS_LEFT; break;
+      default: return false;
+    }
+    if (event.getAction() == KeyEvent.ACTION_DOWN) {
+      View target = FocusFinder.getInstance().findNextFocus(content, content.findFocus(), direction);
+      if (target != null) target.requestFocusFromTouch();
+    }
+    return true;
   }
 
   public static final class Controller {
@@ -81,8 +102,8 @@ public final class ReaderInput {
     }
 
     private boolean reading() {
-      return app.mode.equals("reading") && app.controls != null
-          && !app.controls.controlsFocus && app.controls.dialog == null;
+      return app.readingDocument() && app.controls != null && app.controls.dialog == null
+          && !app.controls.controlsFocus && !app.comics.focused();
     }
 
     public boolean motion(MotionEvent event) {

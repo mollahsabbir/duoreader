@@ -149,8 +149,8 @@ public final class UiBehaviorTests extends Instrumentation {
     check("The first two rows fill the same area without a bookmark overlay",
         navigation.getWidth() == fonts.getWidth() && navigation.getHeight() == fonts.getHeight()
             && navigation.getPaddingRight() == 0 && fonts.getPaddingRight() == 0);
-    check("The match action describes the resulting page size",
-        ui.findButton(ui.appearanceOverlay, app.matchScreens ? "Use full screen" : "Match page sizes") != null);
+    check("Quick controls open the visual layout picker",
+        ui.findButton(ui.appearanceOverlay, "Screen layout") != null);
     ui(() -> capture(ui.root, "reader-quick"));
     ui(
         () -> {

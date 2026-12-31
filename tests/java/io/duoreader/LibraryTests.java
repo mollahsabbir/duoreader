@@ -293,7 +293,7 @@ public final class LibraryTests extends Instrumentation {
       until(() -> !app.loadingFolder && app.entries.size() == 4, "fixture library");
       until(() -> app.controls.list.getChildCount() > 0, "measured library rows");
       ui(() -> {
-        ListView list = app.controls.list;
+        ListView list = (ListView) app.controls.list;
         int row = list.getChildAt(0).getHeight(), gap = list.getDividerHeight();
         int space = list.getHeight() - list.getPaddingTop() - list.getPaddingBottom();
         Bundle measurement = new Bundle();

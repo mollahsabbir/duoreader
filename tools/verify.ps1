@@ -43,15 +43,19 @@ Assert-NativeCommand 'Install instrumentation'
 $suites = @(
     @('DeviceTests','verification.json'), @('LibraryTests','library-verification.json'),
     @('LibrarySortTests','LibrarySortTests.json'),
+    @('CoverGridTests','CoverGridTests.json'),
     @('TouchNavigationTests','touch-verification.json'), @('RobustnessTests','robustness-verification.json'),
     @('OrientationProbe','orientation-verification.json'), @('UiBehaviorTests','ui-behavior-verification.json'),
     @('DisplayTests','DisplayTests.json'), @('AlignmentTests','AlignmentTests.json'),
+    @('ButtonTests','ButtonTests.json'),
     @('NoteTests','NoteTests.json'), @('EditorTests','EditorTests.json'), @('EditorSelectionTests','EditorSelectionTests.json'),
     @('PassageSelectionTests','PassageSelectionTests.json'),
     @('StorageTests','StorageTests.json'), @('LibraryManagementTests','LibraryManagementTests.json'),
     @('MetadataTests','MetadataTests.json'),
     @('ComicTests','ComicTests.json'), @('ComicZoomTests','ComicZoomTests.json'),
     @('StackedReadingTests','StackedReadingTests.json'),
+    @('SingleScreenTests','SingleScreenTests.json'),
+    @('TurnOrientationTests','TurnOrientationTests.json'),
     @('ImportTests','ImportTests.json'), @('CurlTests','CurlTests.json')
 )
 if ($Suite) {

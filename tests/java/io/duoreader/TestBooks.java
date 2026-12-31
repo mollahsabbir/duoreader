@@ -14,7 +14,7 @@ final class TestBooks {
   static final String PHRASE = "Meet me outside";
 
   static File create(Context context) throws IOException {
-    File directory = new File(context.getCacheDir(), "reader-fixtures-v1");
+    File directory = new File(context.getCacheDir(), "reader-fixtures-v2");
     if (!directory.isDirectory() && !directory.mkdirs())
       throw new IOException("Cannot create test library");
     File book = new File(directory, "Fixture.epub");
@@ -85,6 +85,7 @@ final class TestBooks {
               .append("' media-type='application/xhtml+xml'/>");
           spine.append("<itemref idref='c").append(i).append("'/>");
           toc.append("<li><a href='").append(name).append("'>").append(label).append("</a></li>");
+          if (i == 1) toc.append("<li><a href='chapter1.xhtml#bridge'>The bridge</a></li>");
           StringBuilder body =
               new StringBuilder("<html xmlns='http://www.w3.org/1999/xhtml'><head><title>")
                   .append(label)
@@ -95,12 +96,14 @@ final class TestBooks {
             body.append("<p>")
                 .append(PHRASE)
                 .append(". We packed a map and walked to the river.</p>");
-          for (int paragraph = 0; paragraph < (i == 0 ? 240 : 2); paragraph++)
+          for (int paragraph = 0; paragraph < (i == 0 ? 240 : 2); paragraph++) {
+            if (i == 1 && paragraph == 1) body.append("<h2 id='bridge'>The bridge</h2>");
             body.append(
                 "<p>The river follows a winding path through the valley. A footbridge joins the two"
                     + " banks. We checked the map, watched the water, and continued toward the next"
                     + " village. A curious bird rested beside the trail. Each turn revealed another"
                     + " part of the landscape.</p>");
+          }
           part(zip, name, body.append("</body></html>").toString());
         }
         part(

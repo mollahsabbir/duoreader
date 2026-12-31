@@ -42,7 +42,7 @@ public final class PaperView extends TextView {
   float touchX, touchY;
   long touchTime;
   VelocityTracker velocity;
-  boolean dragging, gestureAttempted, touchBlocked, verticalDrag;
+  boolean dragging, gestureAttempted, touchBlocked, verticalDrag, instant;
   MotionEvent pendingDown;
   final Runnable longPress = this::startNativeSelection;
   int dragDirection;
@@ -62,10 +62,7 @@ public final class PaperView extends TextView {
     setFocusable(true);
     setFocusableInTouchMode(true);
     setDefaultFocusHighlightEnabled(false);
-    setContentDescription(
-        bottom
-            ? "Second page. Swipe to turn; hold a passage to annotate."
-            : "First page. Hold a passage to annotate.");
+    setContentDescription("Book page. Hold a passage to annotate.");
     setTextIsSelectable(true);
     setIncludeFontPadding(false);
     setGravity(Gravity.TOP | Gravity.START);
@@ -76,15 +73,15 @@ public final class PaperView extends TextView {
         v -> {
           if (!selectionActive && !app.turns.active && app.controls != null) {
             if (currentPage() != null && touchY < dp(44)
-                && (lower ? !app.controls.controlsVisible && touchX > getWidth() - dp(44)
-                    : touchX < dp(44))) {
+                && (!lower || !app.controls.controlsVisible)
+                && (bookmarkOnRight() ? touchX > getWidth() - dp(44) : touchX < dp(44))) {
               if (lower) app.bookmarkSmallPage();
-              else app.bookmark();
+              else app.bookmarkLargePage();
               return;
             }
             int annotation = annotationAt(touchX, touchY);
             if (annotation >= 0) app.controls.annotation(annotation);
-            else if (lower) app.controls.toggleControls();
+            else if (lower || app.screens.single()) app.controls.toggleControls();
           }
         });
   }
@@ -135,6 +132,10 @@ public final class PaperView extends TextView {
     return lower ? app.bottomPage : app.topPage;
   }
 
+  private boolean bookmarkOnRight() {
+    return app.screens.single() ? lower : lower != app.screens.smallFirst(app.rotation);
+  }
+
   void label(Canvas c, String text, float x, float y, float size, int color, Typeface face) {
     paint.setColor(color);
     paint.setTextSize(dp(size));
@@ -157,16 +158,26 @@ public final class PaperView extends TextView {
       if (selectionActive) {
         super.onDraw(c);
         passageSelection.draw(c);
-      }
+      } else if (app.mode.equals("reading")) app.opening.draw(c, getWidth(), getHeight(), lower);
       return;
     }
-    if (app.stackedReading) {
-      int offset = -direction * Math.round(getHeight() * turn);
-      slideBounds.set(0, offset, getWidth(), offset + getHeight());
+    boolean vertical = app.screens.vertical(app.rotation);
+    if (app.stacked()) {
+      int dx = vertical ? 0 : direction * getWidth();
+      int dy = vertical ? direction * getHeight() : 0;
+      slideBounds.set(0, 0, getWidth(), getHeight());
+      slideBounds.offset(-Math.round(dx * turn), -Math.round(dy * turn));
       c.drawBitmap(oldPage, null, slideBounds, null);
-      slideBounds.offset(0, direction * getHeight());
+      slideBounds.offset(dx, dy);
       c.drawBitmap(newPage, null, slideBounds, null);
-    } else curl.draw(c, oldPage, newPage, turn, direction, curlOriginY, curlTilt, app.pageColor());
+    } else {
+      // The reverse side lands from the spine. A second identical peel looks like two sheets.
+      boolean lands = !app.screens.single()
+          && (lower == app.screens.smallFirst(app.rotation)) == (direction > 0);
+      curl.draw(c, lands ? newPage : oldPage, lands ? oldPage : newPage,
+          lands ? 1 - turn : turn, lands ? -direction : direction, curlOriginY, curlTilt,
+          app.pageColor(), vertical);
+    }
   }
 
   private void drawPage(Canvas c) {
@@ -191,7 +202,7 @@ public final class PaperView extends TextView {
     label(
         c,
         ellipsis(app.book == null ? "Duo Reader" : app.book.title, getWidth() - dp(84), 11),
-        dp(lower ? 22 : 48),
+        dp(bookmarkOnRight() ? 22 : 48),
         dp(24),
         11,
         muted,
@@ -201,7 +212,7 @@ public final class PaperView extends TextView {
       paint.setStyle(marked ? Paint.Style.FILL : Paint.Style.STROKE);
       paint.setStrokeWidth(dp(1));
       Path p = new Path();
-      float center = lower ? getWidth() - dp(29) : dp(29);
+      float center = bookmarkOnRight() ? getWidth() - dp(29) : dp(29);
       p.moveTo(center - dp(6), dp(7));
       p.lineTo(center + dp(6), dp(7));
       p.lineTo(center + dp(6), dp(30));
@@ -241,7 +252,7 @@ public final class PaperView extends TextView {
         Typeface.create("sans-serif", 0));
     label(
         c,
-        (lower ? "II" : "I") + "  ·  " + progress + "%",
+        (app.screens.single() ? "" : bookmarkOnRight() ? "II  ·  " : "I  ·  ") + progress + "%",
         getWidth() - dp(76),
         getHeight() - dp(12),
         10,
@@ -346,7 +357,8 @@ public final class PaperView extends TextView {
     turn = progress;
     curlOriginY = origin;
     curlTilt = angle;
-    postInvalidateOnAnimation();
+    // Both views already share the animation callback. Draw in its frame.
+    invalidate();
   }
 
   public void finishTurn() {
@@ -477,7 +489,7 @@ public final class PaperView extends TextView {
 
   @Override
   public boolean onTouchEvent(MotionEvent event) {
-    if (!app.mode.equals("reading")
+    if (!app.mode.equals("reading") || !app.screens.showsPage(lower)
         || app.book == null
         || app.busy
         || app.controls != null && app.controls.dialog != null) {
@@ -491,8 +503,10 @@ public final class PaperView extends TextView {
       return passageSelection.touch(event);
     }
     if (action == MotionEvent.ACTION_DOWN) {
+      app.opening.stop();
       clearPointer();
       touchBlocked = app.turns.active;
+      instant = !app.motionEnabled();
       dragging = false;
       verticalDrag = false;
       gestureAttempted = false;
@@ -506,6 +520,12 @@ public final class PaperView extends TextView {
       postDelayed(longPress, ViewConfiguration.getLongPressTimeout());
       return true;
     }
+    if (action == MotionEvent.ACTION_POINTER_DOWN) {
+      if (dragging && !instant) app.turns.cancel();
+      dragging = false;
+      touchBlocked = true;
+      clearPointer();
+    }
     if (touchBlocked) {
       if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
         touchBlocked = false;
@@ -517,21 +537,23 @@ public final class PaperView extends TextView {
     if (action == MotionEvent.ACTION_MOVE) {
       if (Math.abs(dx) > slop || Math.abs(dy) > slop) removeCallbacks(longPress);
       boolean horizontal = Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.15f;
-      boolean vertical = app.stackedReading && Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx);
-      if (lower && !gestureAttempted && (horizontal || vertical)) {
+      boolean vertical = (app.stacked() || app.screens.vertical(app.rotation))
+          && Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx);
+      if ((lower || app.screens.single()) && !gestureAttempted && (horizontal || vertical)) {
         gestureAttempted = true;
         removeCallbacks(longPress);
         verticalDrag = vertical;
         dragDirection = (vertical ? dy : dx) < 0 ? 1 : -1;
-        dragging = app.turns.beginDrag(dragDirection);
+        dragging = instant || app.turns.beginDrag(dragDirection);
       }
       if (dragging) {
+        if (instant) return true;
         float distance = Math.max(0, -dragDirection * (verticalDrag ? dy : dx));
-        float angle =
-            Math.max(
-                -.16f, Math.min(.16f, (float) Math.atan2(dy, Math.max(1, Math.abs(dx))) * .28f));
-        app.turns.drag(
-            distance / dragExtent(), touchY / Math.max(1, getHeight()), angle);
+        boolean across = app.screens.vertical(app.rotation);
+        float origin = across ? touchX / Math.max(1, getWidth()) : touchY / Math.max(1, getHeight());
+        float cross = verticalDrag ? dx : dy;
+        float angle = (float) Math.atan2(cross, Math.max(1, distance)) * .28f;
+        app.turns.drag(distance / dragExtent(), origin, angle);
         return true;
       }
     }
@@ -547,7 +569,9 @@ public final class PaperView extends TextView {
             action != MotionEvent.ACTION_CANCEL
                 && speed > -dp(800)
                 && (distance >= dragExtent() * .26f || (speed > dp(800) && distance > slop * 2));
-        app.turns.release(commit, speed);
+        if (instant) {
+          if (commit) app.turn(dragDirection);
+        } else app.turns.release(commit, speed);
         dragging = false;
         clearPointer();
         return true;

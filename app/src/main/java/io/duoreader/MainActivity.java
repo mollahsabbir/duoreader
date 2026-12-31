@@ -11,12 +11,13 @@ import android.util.DisplayMetrics;
 import android.view.*;
 import android.widget.FrameLayout;
 
-public final class MainActivity extends Activity {
-  public ReaderApp app;
+public final class MainActivity extends ReaderActivity {
   public PaperView paper;
   FrameLayout pageHost;
   private PortraitHost orientationHost;
   private ReaderUi fallback;
+  private ReaderUi soloControls;
+  private CompanionView companion;
   private View documentPane;
   private boolean foreground;
   private int attachAttempts;
@@ -24,26 +25,49 @@ public final class MainActivity extends Activity {
   private final Runnable refresh =
       () -> {
         if (pageHost != null) {
-          View next =
-              app.mode.equals("editing")
-                  ? app.editor.primary(this)
-                  : app.mode.equals("comic") ? app.comics.primary(this) : null;
+          View next = null;
+          if (!app.mode.equals("editing") && app.screens == ReadingScreens.SMALL) {
+            if (companion == null) companion = new CompanionView(this, app);
+            companion.refresh();
+            next = companion;
+          } else if (app.mode.equals("editing")) next = app.editor.primary(this);
+          else if (app.mode.equals("comic")) next = app.comics.primary(this);
           if (documentPane != next) {
             if (documentPane != null) pageHost.removeView(documentPane);
+            if (next != companion) companion = null;
             documentPane = next;
             if (next != null) pageHost.addView(next, new FrameLayout.LayoutParams(-1, -1));
           }
-          paper.setVisibility(next == null ? View.VISIBLE : View.GONE);
+          paper.setVisibility(next == null && !(app.controlsOnLarge() && app.mode.equals("library"))
+              ? View.VISIBLE : View.GONE);
+          updateControls();
         }
         applyViewport();
         if (paper != null) paper.appearance();
         if (fallback != null) fallback.refresh();
       };
 
+  // Keep navigation on the active display all the way from the shelf to the page.
+  private void updateControls() {
+    if (app.controlsOnLarge()) {
+      if (soloControls == null) {
+        soloControls = new ReaderUi(this, app);
+        pageHost.addView(soloControls.root, new FrameLayout.LayoutParams(-1, -1));
+      }
+      app.controls = soloControls;
+      soloControls.refresh();
+      soloControls.root.bringToFront();
+    } else if (soloControls != null) {
+      soloControls.destroy();
+      pageHost.removeView(soloControls.root);
+      if (app.controls == soloControls) app.controls = app.bottom == null ? null : app.bottom.ui;
+      soloControls = null;
+    }
+  }
+
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
-    app = (ReaderApp) getApplication();
     boolean reopen = app.closing;
     app.closing = false;
     app.top = this;
@@ -87,7 +111,8 @@ public final class MainActivity extends Activity {
   public void applyViewport() {
     if (pageHost == null || pageHost.getWidth() == 0) return;
     int width = -1, height = -1;
-    if (app.matchScreens && (app.mode.equals("reading") || app.mode.equals("comic"))) {
+    boolean equal = app.matchScreens && !app.screens.single() && app.readingDocument();
+    if (equal) {
       DisplayMetrics own = new DisplayMetrics(), other = new DisplayMetrics();
       getDisplay().getRealMetrics(own);
       for (Display d : ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplays())
@@ -124,9 +149,13 @@ public final class MainActivity extends Activity {
       content.setLayoutParams(p);
     }
     pageHost.setBackgroundColor(
-        !(app.mode.equals("reading") || app.mode.equals("comic"))
+        !app.readingDocument()
             ? app.libraryTheme().shell
-            : app.matchScreens ? Color.BLACK : app.pageColor());
+            : equal ? Color.BLACK : app.pageColor());
+  }
+
+  void invalidateCompanion() {
+    if (companion != null) companion.invalidate();
   }
 
   public boolean isForeground() {
@@ -177,8 +206,9 @@ public final class MainActivity extends Activity {
     getWindow().getDecorView().postDelayed(attachLower, 180);
   }
 
-  private void attachBottom() {
-    if (!foreground || isFinishing() || !app.pairedTasks.canRestorePanels() || fallback != null)
+  void attachBottom() {
+    if (!foreground || isFinishing() || !app.pairedTasks.canRestorePanels() || fallback != null
+        || app.releases(true))
       return;
     // Android may reparent an existing singleTask after onNewIntent has returned.
     // Check again after that move, rather than trusting the display observed in onNewIntent.
@@ -212,7 +242,7 @@ public final class MainActivity extends Activity {
 
   @Override
   public boolean dispatchTouchEvent(android.view.MotionEvent event) {
-    if (fallback == null && app.mode.equals("library")) return true;
+    if (fallback == null && !app.controlsOnLarge() && app.mode.equals("library")) return true;
     return super.dispatchTouchEvent(event);
   }
 
@@ -220,7 +250,8 @@ public final class MainActivity extends Activity {
   public boolean dispatchKeyEvent(KeyEvent event) {
     event = ReaderInput.orient(event, app.rotation);
     if (app.controls != null && app.controls.handleKey(event)) return true;
-    if (app.bottom != null) return app.bottom.getWindow().superDispatchKeyEvent(event);
+    if (app.bottom != null && !app.controlsOnLarge())
+      return app.bottom.getWindow().superDispatchKeyEvent(event);
     return super.dispatchKeyEvent(event);
   }
 
@@ -246,6 +277,10 @@ public final class MainActivity extends Activity {
   public void onPause() {
     app.pairedTasks.paused(this);
     if (fallback != null) fallback.hideFeedback();
+    if (soloControls != null) {
+      soloControls.hideFeedback();
+      app.controller.cancel();
+    }
     foreground = false;
     getWindow().getDecorView().removeCallbacks(attachLower);
     app.save();
@@ -257,6 +292,10 @@ public final class MainActivity extends Activity {
     app.pairedTasks.destroyed(this);
     app.listeners.remove(refresh);
     if (app.top == this) app.top = null;
+    if (soloControls != null) {
+      soloControls.destroy();
+      if (app.controls == soloControls) app.controls = null;
+    }
     if (fallback != null) {
       fallback.destroy();
       if (app.controls == fallback) app.controls = null;

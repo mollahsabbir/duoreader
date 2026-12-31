@@ -2,6 +2,54 @@
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-30
+
+### Added
+
+- **Browse by cover.** Tap the grid icon beside **Sort** to switch between
+  the list and a shelf of covers. With previews on, tap a cover to see it
+  on the other screen and tap again to open the book.
+- **Read on either screen.** Choose **Large only** or **Small only** in
+  **Menu → Screen layout**. The other screen can show the book cover, stay
+  black or run another Android app while you read and browse your library.
+- **Navigate from the other screen.** Keep an EPUB open while browsing
+  **Contents**, **Bookmarks** or **Highlights**. Jump straight to a chapter
+  or heading, or revisit a highlight with its color and attached note.
+  Comics have **Pages** and **Bookmarks**. Tap an entry to jump to it or
+  choose **Menu → Browse other screen** to use the controller.
+- **Bookmark comic pages.** Choose **Menu → Bookmark page** to save your
+  place. Bookmarks travel with the comic’s `.duoreader` file.
+- **Customize reading buttons.** Set separate shortcuts for books and
+  comics in **Preferences → Reading buttons**. Reset either set independently.
+
+### Changed
+
+- Diagrams in **Screen layout** show rotation, page proportions and how far
+  each turn advances. **One page** moves from pages 1–2 to 2–3. **Two pages**
+  moves from 1–2 to 3–4.
+- EPUB pages curl across the hinge and comic pages slide together. A brief
+  reflection spreads from the spine when you open a book outside Night mode.
+  Turn off **Preferences → Page animations** for instant turns.
+- **A** turns the page by default and still confirms menu choices. **L2**
+  focuses the reading controls, **R2** opens screen layout and **Start** opens
+  the menu. The D-pad follows your grip in all four rotations.
+
+### Fixed
+
+- More EPUB covers appear in the library, previews and on the other screen.
+  Duo Reader recognizes image paths, HTML and SVG cover pages, and portrait
+  scans at the start of a book. Your book files stay unchanged.
+- Pages stay in reading order in all four rotations, including when the
+  smaller screen comes first. Changing layouts during a turn keeps your place.
+- Holding **A** while opening a book no longer skips a page.
+- Controller focus no longer tints comic artwork.
+
+### Upgrading
+
+Install over your current version to keep your library, progress, notes and
+settings. Existing book shortcuts carry over. The D-pad now has fixed actions.
+**Black screen** keeps the panel powered. The text editor uses both screens.
+
 ## [0.8.0] — 2026-12-20
 
 ### Added
@@ -126,7 +174,8 @@ settings also stay on the device.
   matched page areas, page curls, search, bookmarks, highlights, notes,
   English dictionary and configurable button controls.
 
-[Unreleased]: https://github.com/mollahsabbir/duoreader/compare/v0.8.0...develop
+[Unreleased]: https://github.com/mollahsabbir/duoreader/compare/v0.9.0...develop
+[0.9.0]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.9.0
 [0.8.0]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.8.0
 [0.7.2]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.2
 [0.7.1]: https://github.com/mollahsabbir/duoreader/releases/tag/v0.7.1

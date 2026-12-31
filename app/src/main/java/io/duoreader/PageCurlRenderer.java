@@ -4,7 +4,13 @@ import android.graphics.*;
 
 /** Reusable paths and texture transforms; animation frames allocate no Java drawing objects. */
 final class PageCurlRenderer {
-  private static final int STRIPS_PER_FACE = 16;
+  private static final int OUTLINE_STEPS = 16;
+
+  // Each strip approximates a section of a quarter circle. For a strip angle a,
+  // the maximum projection error is bounded by radius * a² / 8.
+  static int strips(float radius) {
+    return Math.max(3, Math.min(24, (int) Math.ceil(Math.sqrt(radius))));
+  }
   final PageCurlGeometry geometry = new PageCurlGeometry();
   private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
   private final Paint paperPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -45,6 +51,11 @@ final class PageCurlRenderer {
       float origin,
       float tilt,
       int paperColor) {
+    draw(canvas, before, after, progress, direction, origin, tilt, paperColor, false);
+  }
+
+  void draw(Canvas canvas, Bitmap before, Bitmap after, float progress, int direction,
+      float origin, float tilt, int paperColor, boolean vertical) {
     bitmapPaint.setAlpha(255);
     if (progress <= 0) {
       canvas.drawBitmap(before, 0, 0, bitmapPaint);
@@ -52,17 +63,16 @@ final class PageCurlRenderer {
     }
     canvas.drawBitmap(after, 0, 0, bitmapPaint);
     if (progress >= 1) return;
-    geometry.update(before.getWidth(), before.getHeight(), progress, direction, origin, tilt);
+    if (vertical)
+      geometry.vertical(before.getWidth(), before.getHeight(), progress, direction, origin, tilt);
+    else geometry.update(before.getWidth(), before.getHeight(), progress, direction, origin, tilt);
     outline(front, Float.NEGATIVE_INFINITY, 0);
     outline(back, 0, Float.POSITIVE_INFINITY);
+    int strips = strips(geometry.radius);
+    float step = geometry.halfBand / strips;
     texture(canvas, before, Float.NEGATIVE_INFINITY, -geometry.halfBand, false);
-    for (int i = 0; i < STRIPS_PER_FACE; i++)
-      texture(
-          canvas,
-          before,
-          -geometry.halfBand + geometry.halfBand * i / STRIPS_PER_FACE,
-          -geometry.halfBand + geometry.halfBand * (i + 1) / STRIPS_PER_FACE,
-          false);
+    for (int i = strips - 1; i >= 0; i--)
+      texture(canvas, before, -(i + 1) * step, -i * step, false);
     shade(canvas, front, frontLight);
     // Several translucent silhouettes make a soft shadow without a full-page blur layer.
     paperPaint.setColor(Color.BLACK);
@@ -79,13 +89,8 @@ final class PageCurlRenderer {
     canvas.drawPath(back, paperPaint);
     // Only material past the crease is reflected: right-edge text stays on a right-to-left flap.
     texture(canvas, before, geometry.halfBand, Float.POSITIVE_INFINITY, true);
-    for (int i = STRIPS_PER_FACE - 1; i >= 0; i--)
-      texture(
-          canvas,
-          before,
-          geometry.halfBand * i / STRIPS_PER_FACE,
-          geometry.halfBand * (i + 1) / STRIPS_PER_FACE,
-          true);
+    for (int i = strips - 1; i >= 0; i--)
+      texture(canvas, before, i * step, (i + 1) * step, true);
     shade(canvas, back, backLight);
   }
 
@@ -156,8 +161,8 @@ final class PageCurlRenderer {
         float begin = Math.max(0, Math.min(first, last)), end = Math.min(1, Math.max(first, last));
         if (end > begin) {
           if (begin > 0) point(path, x + dx * begin, y + dy * begin, false);
-          for (int step = 1; step <= STRIPS_PER_FACE; step++) {
-            float t = begin + (end - begin) * step / STRIPS_PER_FACE;
+          for (int step = 1; step <= OUTLINE_STEPS; step++) {
+            float t = begin + (end - begin) * step / OUTLINE_STEPS;
             point(path, x + dx * t, y + dy * t, false);
           }
           if (end < 1) point(path, x + dx, y + dy, false);

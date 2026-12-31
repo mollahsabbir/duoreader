@@ -25,6 +25,16 @@ final class PageCurlGeometry {
     halfBand = radius * (float) Math.PI / 2;
   }
 
+  // Transpose the crease in page space. The underlying texture stays upright.
+  void vertical(float width, float height, float progress, int direction, float origin, float tilt) {
+    update(height, width, progress, direction, origin, tilt);
+    this.width = width;
+    this.height = height;
+    float x = nx;
+    nx = ny;
+    ny = x;
+  }
+
   float distance(float x, float y) {
     return nx * x + ny * y - crease;
   }

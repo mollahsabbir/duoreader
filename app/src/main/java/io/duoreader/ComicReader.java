@@ -19,6 +19,9 @@ public final class ComicReader {
         }
       };
   private ComicArchive archive;
+  private ReadingScreens screens = ReadingScreens.BOTH;
+  private boolean smallFirst;
+  final ComicTurn transition;
   private Library.Entry entry;
   private Future<?> decodeTask;
   private int generation,
@@ -43,6 +46,7 @@ public final class ComicReader {
 
   ComicReader(ReaderApp app) {
     this.app = app;
+    transition = new ComicTurn(app, this::invalidatePages);
   }
 
   boolean active() {
@@ -59,7 +63,8 @@ public final class ComicReader {
   int progress() {
     if (archive == null) return 0;
     int count = archive.names.size();
-    return index + 2 >= count ? 100 : Math.min(99, Math.round(100f * index / (count - 1)));
+    return index + (screens.single() ? 1 : 2) >= count
+        ? 100 : Math.min(99, Math.round(100f * index / (count - 1)));
   }
 
   Future<?> open(Library.Entry opened, int openGeneration) {
@@ -68,6 +73,7 @@ public final class ComicReader {
           ComicArchive candidate = null;
           try {
             app.metadata.restore(opened);
+            JSONArray restoredMarks = app.readMarks(opened);
             File file =
                 EpubCache.resolve(
                     app,
@@ -96,6 +102,8 @@ public final class ComicReader {
                     app.book = null;
                   }
                   archive = result;
+                  screens = app.screens;
+                  smallFirst = screens.smallFirst(app.rotation);
                   entry = opened;
                   index =
                       Math.max(
@@ -111,7 +119,7 @@ public final class ComicReader {
                   app.restoring = false;
                   app.resumePending = false;
                   app.topPage = app.bottomPage = null;
-                  app.marks = new JSONArray();
+                  app.marks = restoredMarks;
                   app.save();
                   app.changed();
                   request();
@@ -131,6 +139,8 @@ public final class ComicReader {
   }
 
   void clear() {
+    transition.cancel();
+    controlsFocused = false;
     ++generation;
     TaskExecutors.cancel(decodeTask, decoder);
     app.main.removeCallbacks(hideControls);
@@ -151,16 +161,20 @@ public final class ComicReader {
     return lower ? this.lower : upper;
   }
 
+  private int number(boolean lower) {
+    return index + (!screens.single() && lower != smallFirst ? 1 : 0);
+  }
+
   String message(boolean lower) {
-    if (archive == null || lower && index + 1 >= archive.names.size()) return "End of comic";
+    if (archive == null || number(lower) >= archive.names.size()) return "End of comic";
     String error = lower ? lowerError : upperError;
     return error.isEmpty() ? "Loading page…" : error;
   }
 
   String label(boolean lower) {
-    return archive == null || lower && index + 1 >= archive.names.size()
+    return archive == null || !screens.showsPage(lower) || number(lower) >= archive.names.size()
         ? ""
-        : (index + (lower ? 2 : 1)) + " / " + archive.names.size();
+        : (number(lower) + 1) + " / " + archive.names.size();
   }
 
   void dimensions(boolean lower, int width, int height) {
@@ -192,16 +206,17 @@ public final class ComicReader {
   private void request() {
     if (archive == null || !app.mode.equals("comic")) return;
     int token = ++generation,
-        page = index,
+        page = number(false), second = number(true),
         uw = upperWidth,
         uh = upperHeight,
         lw = lowerWidth,
         lh = lowerHeight;
     ComicArchive document = archive;
+    ReadingScreens layout = screens;
     boolean detailUpper = upperDetail, detailLower = lowerDetail;
     TaskExecutors.cancel(decodeTask, decoder);
-    Bitmap cachedUpper = cache.get(key(page, uw, uh, detailUpper));
-    Bitmap cachedLower = cache.get(key(page + 1, lw, lh, detailLower));
+    Bitmap cachedUpper = layout.showsPage(false) ? cache.get(key(page, uw, uh, detailUpper)) : null;
+    Bitmap cachedLower = layout.showsPage(true) ? cache.get(key(second, lw, lh, detailLower)) : null;
     if (cachedUpper != null) upper = cachedUpper;
     if (cachedLower != null) lower = cachedLower;
     Bitmap previewUpper = upper, previewLower = lower;
@@ -212,7 +227,9 @@ public final class ComicReader {
             () -> {
               for (int side = 0; side < 2; side++) {
                 if (Thread.currentThread().isInterrupted()) return;
-                int number = page + side, width = side == 0 ? uw : lw, height = side == 0 ? uh : lh;
+                if (!layout.showsPage(side == 1)) continue;
+                int number = side == 0 ? page : second;
+                int width = side == 0 ? uw : lw, height = side == 0 ? uh : lh;
                 if (number >= document.names.size()) continue;
                 boolean detail = side == 0 ? detailUpper : detailLower;
                 Bitmap preview = side == 0 ? previewUpper : previewLower;
@@ -245,10 +262,21 @@ public final class ComicReader {
             });
   }
 
-  private void refresh() {
+  void invalidatePages() {
     if (upperView != null) upperView.invalidate();
     if (lowerView != null) lowerView.invalidate();
-    if (status != null) status.setText(entry == null ? "" : entry.name + " · " + label(false));
+  }
+
+  private boolean ready(boolean lower) {
+    return !screens.showsPage(lower) || number(lower) >= archive.names.size() || page(lower) != null;
+  }
+
+  private void refresh() {
+    if (archive != null && ready(false) && ready(true)) transition.ready();
+    if (!upperError.isEmpty() || !lowerError.isEmpty()) transition.cancel();
+    invalidatePages();
+    if (status != null) status.setText(entry == null ? "" : entry.name + " · "
+        + label(smallFirst));
   }
 
   View primary(MainActivity owner) {
@@ -262,8 +290,11 @@ public final class ComicReader {
 
   void buildControls(ReaderUi ui) {
     controlsFocused = false;
-    lowerView = new ComicView(ui.activity, app, true);
-    ui.root.addView(lowerView, new FrameLayout.LayoutParams(-1, -1));
+    lowerView = null;
+    if (screens.showsPage(true)) {
+      lowerView = new ComicView(ui.activity, app, true);
+      ui.root.addView(lowerView, new FrameLayout.LayoutParams(-1, -1));
+    }
     overlay = ui.column();
     overlay.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
     overlay.setBackground(ui.shape(ui.translucent(ui.shell(), 235), ui.line(), 1));
@@ -280,42 +311,67 @@ public final class ComicReader {
     overlay.addView(navigation);
     ui.root.addView(overlay, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
     refresh();
-    scheduleHide();
+    if (screens == ReadingScreens.LARGE) hideControls.run();
+    else scheduleHide();
   }
 
-  private void scheduleHide() {
+  void scheduleHide() {
     app.main.removeCallbacks(hideControls);
     app.main.postDelayed(hideControls, 4000);
   }
 
   void toggleControls() {
     if (overlay == null) return;
-    overlay.setVisibility(overlay.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
-    scheduleHide();
+    if (overlay.getVisibility() == View.VISIBLE) closeControls();
+    else {
+      overlay.setVisibility(View.VISIBLE);
+      scheduleHide();
+    }
   }
 
   void turn(int direction) {
-    if (archive == null) return;
-    int next = Math.max(0, index + direction * (app.stackedReading ? 1 : 2));
-    if (next < archive.names.size()) goTo(next);
+    if (archive == null || !app.mode.equals("comic")) return;
+    int next = Math.max(0, index + direction * screens.step(app.stackedReading));
+    if (next < archive.names.size() && next != index) {
+      app.opening.stop();
+      transition.cancel();
+      if (app.motionEnabled() && ready(false) && ready(true)
+          && (upperView == null || upperView.viewport.zoom == 1)
+          && (lowerView == null || lowerView.viewport.zoom == 1))
+        transition.begin(upper, lower, direction);
+      goTo(next);
+    }
   }
 
   private void goTo(int next) {
     if (next == index) return;
     // Keep the overlapping scan visible while the decoder fits it to its new display.
-    Bitmap nextUpper = next == index + 1 ? lower : null;
-    lower = next == index - 1 ? upper : null;
+    int shift = smallFirst ? index - next : next - index;
+    Bitmap nextUpper = !screens.single() && shift == 1 ? lower : null;
+    lower = !screens.single() && shift == -1 ? upper : null;
     upper = nextUpper;
     upperDetail = lowerDetail = false;
-    if (upperView != null) upperView.resetViewport();
-    if (lowerView != null) lowerView.resetViewport();
+    resetZoom();
     index = next;
+    if (app.readingIndex != null) app.readingIndex.refresh();
     app.save();
     request();
     scheduleHide();
   }
 
-  private void pages() {
+  int pageCount() {
+    return archive == null ? 0 : archive.names.size();
+  }
+
+  void jumpToPage(int page) {
+    if (page < 0 || page >= pageCount() || !app.mode.equals("comic")) return;
+    transition.cancel();
+    closeControls();
+    goTo(page);
+  }
+
+  void pages() {
+    transition.cancel();
     ReaderUi ui = app.controls;
     ui.keyboard(
         "Go to comic page",
@@ -332,11 +388,15 @@ public final class ComicReader {
         });
   }
 
-  private void menu() {
+  void menu() {
     ReaderUi ui = app.controls;
     LinearLayout body = ui.column();
-    ui.rotationControls(body);
-    ui.pageTurnOption(body);
+    ui.indexOption(body);
+    boolean marked = app.bookmarkedAt(new ReaderApp.Location(0, index));
+    ui.menuAction(body, (marked ? "Remove bookmark · page " : "Bookmark page ") + (index + 1),
+        app::bookmark);
+    ui.option(body, "Screen layout", ui::screenLayout);
+    ui.option(body, "Reading buttons", ui::keybindings);
     ui.option(
         body,
         "Page color",
@@ -350,57 +410,59 @@ public final class ComicReader {
     ui.showDialog("Comic", body);
   }
 
-  boolean handle(KeyEvent event) {
-    int key = event.getKeyCode();
-    boolean arrow = key >= KeyEvent.KEYCODE_DPAD_UP && key <= KeyEvent.KEYCODE_DPAD_RIGHT;
-    if (controlsFocused && overlay != null && overlay.getVisibility() == View.VISIBLE && arrow) {
-      scheduleHide();
-      return false;
-    }
-    boolean action =
-        key == KeyEvent.KEYCODE_DPAD_LEFT
-            || key == KeyEvent.KEYCODE_DPAD_RIGHT
-            || key == KeyEvent.KEYCODE_BUTTON_L1
-            || key == KeyEvent.KEYCODE_BUTTON_R1
-            || key == KeyEvent.KEYCODE_BUTTON_A
-            || key == KeyEvent.KEYCODE_BUTTON_B
-            || key == KeyEvent.KEYCODE_BACK
-            || key == KeyEvent.KEYCODE_BUTTON_START
-            || key == KeyEvent.KEYCODE_BUTTON_X;
-    if (!action) return false;
-    if (event.getAction() == KeyEvent.ACTION_DOWN) {
-      if (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_BUTTON_B) {
-        if (controlsFocused) hideControls.run();
-        else app.library();
-      } else if (key == KeyEvent.KEYCODE_BUTTON_START || key == KeyEvent.KEYCODE_BUTTON_X) menu();
-      else if (key == KeyEvent.KEYCODE_BUTTON_A) {
-        if (controlsFocused && overlay != null && overlay.getVisibility() == View.VISIBLE) {
-          View focused = app.bottom.getCurrentFocus();
-          if (focused != null) focused.performClick();
-        } else {
-          if (overlay != null) {
-            overlay.setVisibility(View.VISIBLE);
-            overlay.requestFocus(View.FOCUS_FORWARD);
-            controlsFocused = true;
-            scheduleHide();
-          }
-        }
-      } else turn(key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
-    }
-    return true;
+  void focusControls() {
+    if (overlay == null) return;
+    overlay.setVisibility(View.VISIBLE);
+    View pages = app.controls.findButton(overlay, "Pages");
+    if (pages != null) pages.requestFocusFromTouch();
+    controlsFocused = true;
+    scheduleHide();
+  }
+
+  void resetZoom() {
+    if (upperView != null) upperView.resetViewport();
+    if (lowerView != null) lowerView.resetViewport();
+  }
+
+  boolean focused() {
+    return controlsFocused && overlay != null && overlay.getVisibility() == View.VISIBLE;
+  }
+
+  void closeControls() {
+    app.main.removeCallbacks(hideControls);
+    hideControls.run();
   }
 
   void resume() {
+    layoutChanged();
+  }
+
+  void layoutChanged() {
+    transition.cancel();
+    if (screens != app.screens || smallFirst != app.screens.smallFirst(app.rotation)) {
+      // Match by scan number, even when a 180° rotation swaps the two displays.
+      Bitmap first = smallFirst ? lower : upper;
+      Bitmap second = screens.single() ? null : smallFirst ? upper : lower;
+      screens = app.screens;
+      smallFirst = screens.smallFirst(app.rotation);
+      upper = screens.showsPage(false) ? (smallFirst ? second : first) : null;
+      lower = screens.showsPage(true) ? (smallFirst ? first : second) : null;
+      upperDetail = lowerDetail = false;
+      resetZoom();
+    }
     request();
   }
 
   void suspend() {
+    transition.cancel();
+    closeControls();
     ++generation;
     TaskExecutors.cancel(decodeTask, decoder);
     app.main.removeCallbacks(hideControls);
   }
 
   void trim() {
+    transition.cancel();
     cache.evictAll();
   }
 
